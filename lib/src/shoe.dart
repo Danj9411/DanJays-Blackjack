@@ -21,8 +21,7 @@ class Shoe {
   }
 
   /// First card in [dealOrder] will be drawn first. Useful for repeatable tests.
-  Shoe.ordered(List<PlayingCard> dealOrder)
-      : _random = Random(1) {
+  Shoe.ordered(List<PlayingCard> dealOrder) : _random = Random(1) {
     if (dealOrder.map((c) => c.id).toSet().length != dealOrder.length) {
       throw ArgumentError('Duplicate card IDs');
     }
@@ -31,6 +30,21 @@ class Shoe {
 
   int get remaining => _draw.length;
   int get discarded => _discard.length;
+
+  /// Reject a draw request before any cards are removed when insufficient
+  /// undealt/discarded cards exist. Cards currently in hands are not counted.
+  void ensureAvailable(int count) {
+    if (count < 0) throw ArgumentError.value(count, 'count');
+    if (_draw.length + _discard.length < count) {
+      throw StateError('Shoe cannot supply $count cards');
+    }
+  }
+
+  /// Preflights the entire request before drawing its first card.
+  List<PlayingCard> drawMany(int count) {
+    ensureAvailable(count);
+    return List.generate(count, (_) => draw(), growable: false);
+  }
 
   void _shuffle() {
     for (var i = _draw.length - 1; i > 0; i--) {
