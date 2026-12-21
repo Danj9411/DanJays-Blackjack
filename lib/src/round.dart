@@ -4,10 +4,8 @@ import 'hand.dart';
 import 'rules.dart';
 import 'shoe.dart';
 
-enum RoundPhase { notStarted, playerTurns, dealerTurn, finished }
+enum RoundPhase { notStarted, insuranceDecision, playerTurns, dealerTurn, finished }
 
-/// A seat's available additional stakes are reserved by the session/economy layer.
-/// M1 uses abstract whole-stake units, never a bankroll or pot.
 class RoundSeat {
   final String seatId;
   final List<PlayerHand> hands;
@@ -20,7 +18,7 @@ class RoundSeat {
   String nextHandId() => '$seatId-h${++_handSerial}';
 }
 
-/// Rules-only round. No betting, timer, networking or pot mutations.
+/// Rules-only round. Financial decisions belong to the session coordinator.
 class BlackjackRound {
   final RulesConfig config;
   final Shoe shoe;
@@ -41,12 +39,9 @@ class BlackjackRound {
     if (seats.any((s) => s.additionalStakeUnits < 0)) {
       throw ArgumentError('Negative additional stake units');
     }
-    // A one-deck game is only allowed at tables with one or two player seats.
-    // The dealer is not counted as a player seat.
     if (seats.length > 2 && config.decks < 2) {
       throw ArgumentError('Tables with more than two players require at least two decks');
     }
-    // Real shoes must match the selected deck count. Ordered test shoes are exempt.
     if (shoe.configuredDecks != null && shoe.configuredDecks != config.decks) {
       throw ArgumentError('Shoe deck count does not match rules configuration');
     }
@@ -62,13 +57,14 @@ class BlackjackRound {
       ? seats[currentSeatIndex].hands[currentHandIndex] : null;
   bool get dealerNatural => dealerCards.length == 2 && evaluateHand(dealerCards).total == 21;
 
-  void start() {
+  /// Existing rules-only callers retain immediate resolution by default.
+  /// Funded sessions opt in so the hole card stays hidden until all players
+  /// have made an insurance/even-money decision.
+  void start({bool offerInsurance = false}) {
     if (phase != RoundPhase.notStarted) {
       throw StateError('Round already started');
     }
-    // Fail before changing any hands if the shoe cannot supply the initial deal.
     shoe.ensureAvailable(2 * (seats.length + 1));
-    // Deal one card per seat, then one dealer card, twice.
     for (var pass = 0; pass < 2; pass++) {
       for (final seat in seats) {
         final card = shoe.draw();
@@ -79,6 +75,22 @@ class BlackjackRound {
       dealerCards.add(card);
       if (pass == 0) _visible.add(card);
     }
+    if (offerInsurance && dealerCards.first.rank == Rank.ace) {
+      phase = RoundPhase.insuranceDecision;
+      return;
+    }
+    _resolveOpeningDeal();
+  }
+
+  /// Called only after the coordinator has collected all insurance choices.
+  void resolveInsuranceDecision() {
+    if (phase != RoundPhase.insuranceDecision) {
+      throw StateError('No insurance decision pending');
+    }
+    _resolveOpeningDeal();
+  }
+
+  void _resolveOpeningDeal() {
     if (dealerNatural) {
       _revealHole();
       phase = RoundPhase.finished;
@@ -118,7 +130,6 @@ class BlackjackRound {
       case PlayerAction.stand:
         hand.finished = true;
       case PlayerAction.doubleDown:
-        // Draw first so a failed draw cannot consume stake or change hand flags.
         final card = shoe.draw();
         seat.additionalStakeUnits--;
         hand.doubled = true;
@@ -128,7 +139,6 @@ class BlackjackRound {
         hand.surrendered = true;
         hand.finished = true;
       case PlayerAction.split:
-        // Preflight both cards before altering the original hand or stake.
         final draws = shoe.drawMany(2);
         seat.additionalStakeUnits--;
         final firstCard = hand.cards[0];
@@ -156,7 +166,6 @@ class BlackjackRound {
     }
     phase = RoundPhase.dealerTurn;
     _revealHole();
-    // The dealer need not draw if every player busted or surrendered.
     final anyLive = seats.any((s) => s.hands.any((h) => !h.isBust && !h.surrendered));
     if (anyLive) {
       while (dealerShouldHit(dealerCards, hitSoft17: config.dealerHitsSoft17)) {
