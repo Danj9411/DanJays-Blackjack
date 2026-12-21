@@ -13,6 +13,7 @@ class FundedRound {
   final Map<String, int> stakes;
   final Map<String, InsuranceChoice> _choices = {};
   WagerLedger? _wagers;
+  List<WagerResult>? _pendingResults;
   bool _settled = false;
   bool _insuranceOffered = false;
 
@@ -26,6 +27,40 @@ class FundedRound {
   }
 
   bool get isSettled => _settled;
+  bool get isSettlementPending => _pendingResults != null;
+  int get settlementShortfallUnits => _pendingResults == null
+      ? 0 : wagers.requiredSettlementTopUpUnits(_pendingResults!);
+  int get settlementContributionPerMemberUnits {
+    final shortfall = settlementShortfallUnits;
+    if (shortfall == 0) return 0;
+    final count = wagers.balances.length;
+    return (shortfall + count - 1) ~/ count;
+  }
+
+  /// Only valid once the dealer has finished and settlement is underfunded.
+  /// Color Up remains blocked because the pool betting window stays open.
+  void addFundsForSettlement(String playerId, int units) {
+    if (!isSettlementPending || _settled) {
+      throw StateError('No settlement awaiting contributions');
+    }
+    wagers.addFunds(playerId, units);
+  }
+
+  /// Either everyone contributes or nobody does. Once funded, settle the
+  /// entire table and close the escrow window in the same operation.
+  int fundPendingSettlement() {
+    final results = _pendingResults;
+    if (results == null || _settled || round.phase != RoundPhase.finished) {
+      throw StateError('No completed round awaiting settlement');
+    }
+    final each = wagers.fundSettlementShortfallEqually(results);
+    wagers.settleBatch(results);
+    pool.finishBetting(wagers);
+    _pendingResults = null;
+    _settled = true;
+    return each;
+  }
+
   bool get isInsuranceDecision => round.phase == RoundPhase.insuranceDecision;
   Map<String, InsuranceChoice> get insuranceChoices => Map.unmodifiable(_choices);
   Set<String> get pendingInsurancePlayers => isInsuranceDecision
@@ -58,8 +93,6 @@ class FundedRound {
     _settleIfFinished();
   }
 
-  /// Each seat decides once. The dealer hole card stays hidden until the last
-  /// choice is recorded. 'none' explicitly declines insurance/even money.
   void chooseInsurance(String playerId, InsuranceChoice choice) {
     if (!isInsuranceDecision || _wagers == null) {
       throw StateError('No insurance decision pending');
@@ -104,11 +137,14 @@ class FundedRound {
 
   void _settleIfFinished() {
     if (_settled || round.phase != RoundPhase.finished) return;
-    if (_insuranceOffered) {
-      InsuranceSettlement.settleRound(round, wagers, _choices);
-    } else {
-      RoundSettlement.settleRound(round, wagers);
+    final results = _insuranceOffered
+        ? InsuranceSettlement.resultsForRound(round, wagers, _choices)
+        : RoundSettlement.resultsForRound(round);
+    if (wagers.requiredSettlementTopUpUnits(results) > 0) {
+      _pendingResults = results;
+      return;
     }
+    wagers.settleBatch(results);
     pool.finishBetting(wagers);
     _settled = true;
   }
