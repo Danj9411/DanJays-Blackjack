@@ -39,6 +39,7 @@ void main() {
   test('double automatically increases wager and settles', () {
     final pool = PoolLedger(minimumBetUnits: 5);
     pool.join('p', isHuman: true, balanceUnits: 100);
+    pool.join('bot', isHuman: false, balanceUnits: 100);
     final round = BlackjackRound(Shoe.ordered([
       c(1, Rank.five), c(2, Rank.seven),
       c(3, Rank.six), c(4, Rank.ten), c(5, Rank.ten),
@@ -48,7 +49,7 @@ void main() {
     funded.act('p', PlayerAction.doubleDown);
     expect(funded.isSettled, isTrue);
     expect(round.seats.single.hands.single.doubled, isTrue);
-    expect(pool.members.single.balanceUnits, 100);
+    expect(pool.members.first.balanceUnits, 100);
     expect(pool.potUnits, 10);
   });
 }
