@@ -12,6 +12,7 @@ class BlackjackRoundAdapter implements RoundActionPort {
   @override
   TablePhase get phase => switch (round.phase) {
         RoundPhase.notStarted => TablePhase.betting,
+        RoundPhase.insuranceDecision => TablePhase.insuranceDecision,
         RoundPhase.playerTurns => TablePhase.playerTurns,
         RoundPhase.dealerTurn => TablePhase.dealerTurn,
         RoundPhase.finished => TablePhase.finished,
