@@ -60,20 +60,18 @@ class WagerLedger {
     return settleBatch([WagerResult(playerId, handKey, outcome)])[handKey]!;
   }
 
-  /// All escrowed hands must be included; validate net funds before mutation.
-  Map<String, int> settleBatch(List<WagerResult> results) {
+  Map<String, int> _calculatePayouts(List<WagerResult> results) {
     if (results.isEmpty || results.length != _escrow.length) {
       throw StateError('Settlement must include every outstanding wager');
     }
     final payouts = <String, int>{};
-    var netPot = _potUnits;
     for (final result in results) {
       _checkOwner(result.playerId, result.handKey);
       if (payouts.containsKey(result.handKey)) {
         throw ArgumentError('Duplicate settlement hand');
       }
       final stake = _escrow[result.handKey]!;
-      final payout = switch (result.outcome) {
+      payouts[result.handKey] = switch (result.outcome) {
         WagerOutcome.blackjack => stake + (stake * 3 ~/ 2),
         WagerOutcome.win || WagerOutcome.evenMoney => stake * 2,
         WagerOutcome.insuranceWin => stake * 3,
@@ -81,9 +79,48 @@ class WagerLedger {
         WagerOutcome.push => stake,
         WagerOutcome.surrender => stake ~/ 2,
       };
-      payouts[result.handKey] = payout;
-      netPot += stake - payout;
     }
+    return payouts;
+  }
+
+  int _netPot(Map<String, int> payouts) {
+    var net = _potUnits;
+    for (final entry in payouts.entries) {
+      net += _escrow[entry.key]! - entry.value;
+    }
+    return net;
+  }
+
+  /// Amount needed to settle the entire table, without changing any balances.
+  /// Includes every outstanding wager, including insurance and split hands.
+  int requiredSettlementTopUpUnits(List<WagerResult> results) {
+    final net = _netPot(_calculatePayouts(results));
+    return net < 0 ? -net : 0;
+  }
+
+  /// Fund a finished round's shortfall equally across ALL pool members.
+  /// This is an explicit settlement recovery operation, not normal betting.
+  /// Caller must enforce the finished-round boundary. No partial charges.
+  /// Returns each member's contribution in quarter-dollar units.
+  int fundSettlementShortfallEqually(List<WagerResult> results) {
+    final shortfall = requiredSettlementTopUpUnits(results);
+    if (shortfall == 0) return 0;
+    if (_balances.isEmpty) throw StateError('No pool members to fund settlement');
+    final each = (shortfall + _balances.length - 1) ~/ _balances.length;
+    if (_balances.values.any((balance) => balance < each)) {
+      throw StateError('Member cannot afford settlement contribution');
+    }
+    for (final id in _balances.keys) {
+      _balances[id] = _balances[id]! - each;
+    }
+    _potUnits += each * _balances.length;
+    return each;
+  }
+
+  /// All escrowed hands must be included; validate net funds before mutation.
+  Map<String, int> settleBatch(List<WagerResult> results) {
+    final payouts = _calculatePayouts(results);
+    final netPot = _netPot(payouts);
     if (netPot < 0) throw StateError('Insufficient pool funds for batch');
     for (final result in results) {
       _balances[result.playerId] = _balances[result.playerId]! +
