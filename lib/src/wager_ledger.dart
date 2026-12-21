@@ -32,6 +32,16 @@ class WagerLedger {
       _balances.values.fold<int>(0, (sum, v) => sum + v) +
       _escrow.values.fold<int>(0, (sum, v) => sum + v);
 
+  /// Adds external funds. The coordinator must only allow this while a
+  /// completed round is awaiting mandatory settlement contributions.
+  void addFunds(String playerId, int units) {
+    if (!_balances.containsKey(playerId)) {
+      throw ArgumentError.value(playerId, 'playerId');
+    }
+    if (units <= 0) throw ArgumentError.value(units, 'units');
+    _balances[playerId] = _balances[playerId]! + units;
+  }
+
   void place(String playerId, String handKey, int stakeUnits) {
     if (!_balances.containsKey(playerId) || handKey.isEmpty ||
         stakeUnits <= 0 || _escrow.containsKey(handKey)) {
@@ -91,17 +101,14 @@ class WagerLedger {
     return net;
   }
 
-  /// Amount needed to settle the entire table, without changing any balances.
-  /// Includes every outstanding wager, including insurance and split hands.
+  /// Amount needed to settle the entire table without changing balances.
   int requiredSettlementTopUpUnits(List<WagerResult> results) {
     final net = _netPot(_calculatePayouts(results));
     return net < 0 ? -net : 0;
   }
 
   /// Fund a finished round's shortfall equally across ALL pool members.
-  /// This is an explicit settlement recovery operation, not normal betting.
   /// Caller must enforce the finished-round boundary. No partial charges.
-  /// Returns each member's contribution in quarter-dollar units.
   int fundSettlementShortfallEqually(List<WagerResult> results) {
     final shortfall = requiredSettlementTopUpUnits(results);
     if (shortfall == 0) return 0;
