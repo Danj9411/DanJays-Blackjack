@@ -30,12 +30,52 @@ class PoolLedger {
   List<PoolMember> get members => List.unmodifiable(_members);
   bool get isClosed => _closed;
   bool get isBetting => _activeWagers != null;
+  bool get needsReplenishment => _members.isNotEmpty && potUnits < reserveUnits;
+
+  /// Required equal payment in quarter-dollar units. Integer ceiling ensures
+  /// every member pays identically and the final pot reaches the reserve.
+  int get replenishmentPerMemberUnits {
+    if (!needsReplenishment) return 0;
+    final shortfall = reserveUnits - potUnits;
+    return (shortfall + _members.length - 1) ~/ _members.length;
+  }
+
+  /// Transfer the same amount from every member to the pot, all or nothing.
+  /// If any member cannot afford it, nobody is charged. Call only between hands.
+  /// A member may instead color up via leave(), then retry with fewer members.
+  int replenish() {
+    _ensureIdle();
+    if (_members.isEmpty) throw StateError('No players at table');
+    final perMember = replenishmentPerMemberUnits;
+    if (perMember == 0) return 0;
+    if (_members.any((member) => member.balanceUnits < perMember)) {
+      throw StateError('Member cannot afford equal pot replenishment');
+    }
+    for (final member in _members) {
+      member.balanceUnits -= perMember;
+    }
+    _potUnits += perMember * _members.length;
+    return perMember;
+  }
+
+  /// Explicitly add external funds to a member's bankroll between hands.
+  /// This is not a color up; color up means leave() with a pot share.
+  void addFunds(String id, int units) {
+    _ensureIdle();
+    if (units <= 0) throw ArgumentError.value(units, 'units');
+    final matches = _members.where((member) => member.id == id);
+    if (matches.length != 1) throw ArgumentError.value(id, 'id');
+    matches.single.balanceUnits += units;
+  }
 
   /// Start an escrow window. While open, the wager ledger owns balances and
   /// pool funds; membership, distribution and closing are locked.
   WagerLedger beginBetting() {
     _ensureIdle();
     if (_members.isEmpty) throw StateError('No players at table');
+    if (needsReplenishment) {
+      throw StateError('Replenish the shared pot reserve before betting');
+    }
     final ledger = WagerLedger(
       balances: {for (final m in _members) m.id: m.balanceUnits},
       potUnits: _potUnits,
@@ -99,6 +139,7 @@ class PoolLedger {
     return perMember;
   }
 
+  /// Color up: pay the departing member their equal share of the pot.
   int leave(String id) {
     _ensureIdle();
     final index = _members.indexWhere((m) => m.id == id);
