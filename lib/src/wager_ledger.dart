@@ -101,14 +101,13 @@ class WagerLedger {
     return net;
   }
 
-  /// Amount needed to settle the entire table without changing balances.
   int requiredSettlementTopUpUnits(List<WagerResult> results) {
     final net = _netPot(_calculatePayouts(results));
     return net < 0 ? -net : 0;
   }
 
-  /// Fund a finished round's shortfall equally across ALL pool members.
-  /// Caller must enforce the finished-round boundary. No partial charges.
+  /// Legacy separate funding operation. Prefer settleWithEqualFunding for
+  /// pending settlement so contributions and payouts commit together.
   int fundSettlementShortfallEqually(List<WagerResult> results) {
     final shortfall = requiredSettlementTopUpUnits(results);
     if (shortfall == 0) return 0;
@@ -121,6 +120,36 @@ class WagerLedger {
       _balances[id] = _balances[id]! - each;
     }
     _potUnits += each * _balances.length;
+    return each;
+  }
+
+  /// Validate every wager and every contribution, then apply all balance
+  /// changes in one commit. Returns the contribution charged per member.
+  int settleWithEqualFunding(List<WagerResult> results) {
+    final payouts = _calculatePayouts(results);
+    final netBeforeFunding = _netPot(payouts);
+    final shortfall = netBeforeFunding < 0 ? -netBeforeFunding : 0;
+    final each = shortfall == 0 ? 0 :
+        (shortfall + _balances.length - 1) ~/ _balances.length;
+    if (_balances.values.any((balance) => balance < each)) {
+      throw StateError('Member cannot afford settlement contribution');
+    }
+    final updated = Map<String, int>.of(_balances);
+    for (final id in updated.keys) {
+      updated[id] = updated[id]! - each;
+    }
+    for (final result in results) {
+      updated[result.playerId] = updated[result.playerId]! +
+          payouts[result.handKey]!;
+    }
+    final finalPot = netBeforeFunding + each * _balances.length;
+    if (finalPot < 0) throw StateError('Insufficient pool funds for batch');
+    _balances..clear()..addAll(updated);
+    _potUnits = finalPot;
+    for (final result in results) {
+      _escrow.remove(result.handKey);
+      _owners.remove(result.handKey);
+    }
     return each;
   }
 
