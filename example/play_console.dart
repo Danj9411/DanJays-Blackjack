@@ -10,12 +10,12 @@ void main() {
   pool.join('bot-reserve', isHuman: false, balanceUnits: 400);
   final shoe = Shoe(2);
   stdout.writeln('DanJay\'s Blackjack - console preview');
-  stdout.writeln('Fixed $5 wager. The second funded member is a pool contributor, not an active seat.');
+  stdout.writeln('Fixed \$5 wager. The second funded member is a pool contributor, not an active seat.');
   while (true) {
     final player = pool.members.firstWhere((m) => m.id == 'you');
     stdout.writeln('\nYour bankroll: ${dollars(player.balanceUnits)} | Pot: ${dollars(pool.potUnits)}');
     if (player.balanceUnits < 20) {
-      stdout.writeln('Not enough bankroll for another $5 hand.');
+      stdout.writeln('Not enough bankroll for another \$5 hand.');
       break;
     }
     stdout.write('Play a hand? [y/n]: ');
