@@ -7,3 +7,4 @@ export 'src/config.dart';
 export 'src/equal_pool.dart';
 export 'src/wager_ledger.dart';
 export 'src/round_settlement.dart';
+export 'src/funded_round.dart';
