@@ -101,7 +101,7 @@ class BlackjackRound {
   }
 
   void _revealHole() {
-    if (dealerCards.length == 2 && !_visible.contains(dealerCards[1])) {
+    if (dealerCards.length >= 2 && !_visible.contains(dealerCards[1])) {
       _visible.add(dealerCards[1]);
     }
   }
@@ -122,6 +122,9 @@ class BlackjackRound {
     if (!allowedActions.contains(action)) throw StateError('Illegal action');
     final seat = activeSeat!;
     final hand = activeHand!;
+    final seatBefore = currentSeatIndex;
+    final handBefore = currentHandIndex;
+    final finishedBefore = hand.finished;
     switch (action) {
       case PlayerAction.hit:
         final card = shoe.draw();
@@ -150,7 +153,19 @@ class BlackjackRound {
         first.cards.add(draws[0]); _visible.add(draws[0]);
         second.cards.add(draws[1]); _visible.add(draws[1]);
     }
-    _advancePastCompletedHands();
+    try {
+      _advancePastCompletedHands();
+    } catch (_) {
+      // Dealer failure must not strand the last player in a completed turn.
+      // Restore the last action's state when it did not itself draw a card.
+      if (action == PlayerAction.stand || action == PlayerAction.surrender) {
+        hand.finished = finishedBefore;
+        if (action == PlayerAction.surrender) hand.surrendered = false;
+        currentSeatIndex = seatBefore;
+        currentHandIndex = handBefore;
+      }
+      rethrow;
+    }
   }
 
   void _advancePastCompletedHands() {
@@ -164,14 +179,22 @@ class BlackjackRound {
         currentHandIndex = 0;
       }
     }
-    phase = RoundPhase.dealerTurn;
-    _revealHole();
+    // Stage all dealer cards before revealing the hole card or changing phase.
+    // A failed draw restores the shoe, including any automatic reshuffle.
     final anyLive = seats.any((s) => s.hands.any((h) => !h.isBust && !h.surrendered));
-    if (anyLive) {
-      while (dealerShouldHit(dealerCards, hitSoft17: config.dealerHitsSoft17)) {
-        final card = shoe.draw();
-        dealerCards.add(card); _visible.add(card);
+    final staged = shoe.transaction(() {
+      final cards = List<PlayingCard>.of(dealerCards);
+      if (anyLive) {
+        while (dealerShouldHit(cards, hitSoft17: config.dealerHitsSoft17)) {
+          cards.add(shoe.draw());
+        }
       }
+      return cards;
+    });
+    _revealHole();
+    for (final card in staged.skip(dealerCards.length)) {
+      dealerCards.add(card);
+      _visible.add(card);
     }
     phase = RoundPhase.finished;
   }

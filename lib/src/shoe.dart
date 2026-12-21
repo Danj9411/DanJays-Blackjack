@@ -53,6 +53,21 @@ class Shoe {
     return List.generate(count, (_) => draw(), growable: false);
   }
 
+  /// Run a synchronous draw operation atomically. If it throws, restore both
+  /// piles, including the original order before any automatic reshuffle.
+  /// Callers must not publish drawn cards until this operation succeeds.
+  T transaction<T>(T Function() operation) {
+    final drawBefore = List<PlayingCard>.of(_draw);
+    final discardBefore = List<PlayingCard>.of(_discard);
+    try {
+      return operation();
+    } catch (_) {
+      _draw..clear()..addAll(drawBefore);
+      _discard..clear()..addAll(discardBefore);
+      rethrow;
+    }
+  }
+
   void _shuffle() {
     for (var i = _draw.length - 1; i > 0; i--) {
       final j = _random.nextInt(i + 1);
