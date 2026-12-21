@@ -43,7 +43,9 @@ class Shoe {
 
   PlayingCard draw() {
     if (_draw.isEmpty) {
-      if (_discard.isEmpty) throw StateError('Shoe exhausted with no discards available');
+      if (_discard.isEmpty) {
+        throw StateError('Shoe exhausted with no discards available');
+      }
       _draw.addAll(_discard);
       _discard.clear();
       _shuffle();
