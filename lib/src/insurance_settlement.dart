@@ -36,9 +36,7 @@ class InsuranceSettlement {
     }
   }
 
-  /// Caller supplies recorded choices, which must match previously escrowed
-  /// insurance bets. Settlement is atomic with every main-hand result.
-  static Map<String, int> settleRound(BlackjackRound round,
+  static List<WagerResult> resultsForRound(BlackjackRound round,
       WagerLedger wagers, Map<String, InsuranceChoice> choices) {
     if (round.phase != RoundPhase.finished) {
       throw StateError('Round not finished');
@@ -82,6 +80,12 @@ class InsuranceSettlement {
         throw StateError('Unexpected insurance escrow');
       }
     }
-    return wagers.settleBatch(results);
+    return List.unmodifiable(results);
   }
+
+  /// Caller supplies recorded choices, which must match previously escrowed
+  /// insurance bets. Settlement is atomic with every main-hand result.
+  static Map<String, int> settleRound(BlackjackRound round,
+      WagerLedger wagers, Map<String, InsuranceChoice> choices) =>
+      wagers.settleBatch(resultsForRound(round, wagers, choices));
 }
