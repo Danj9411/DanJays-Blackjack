@@ -4,3 +4,4 @@ export 'src/shoe.dart';
 export 'src/rules.dart';
 export 'src/round.dart';
 export 'src/config.dart';
+export 'src/equal_pool.dart';
