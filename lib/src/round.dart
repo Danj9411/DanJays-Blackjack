@@ -54,7 +54,9 @@ class BlackjackRound {
   bool get dealerNatural => dealerCards.length == 2 && evaluateHand(dealerCards).total == 21;
 
   void start() {
-    if (phase != RoundPhase.notStarted) throw StateError('Round already started');
+    if (phase != RoundPhase.notStarted) {
+      throw StateError('Round already started');
+    }
     // Deal one card per seat, then one dealer card, twice.
     for (var pass = 0; pass < 2; pass++) {
       for (final seat in seats) {
