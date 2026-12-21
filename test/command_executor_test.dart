@@ -31,7 +31,7 @@ void main() {
     final round = FakeRound();
     final executor = CommandExecutor(round: round);
     final result = executor.execute(const PlayerCommand(
-      playerId: 'p1', move: PlayerMove.hit, expectedRevision: 0));
+        playerId: 'p1', move: PlayerMove.hit, expectedRevision: 0));
     expect(round.applied, 1);
     expect(result.state.revision, 1);
     expect(executor.state.revision, 1);
@@ -40,9 +40,10 @@ void main() {
   test('stale move never reaches the engine', () {
     final round = FakeRound();
     final executor = CommandExecutor(round: round);
-    expect(() => executor.execute(const PlayerCommand(
-      playerId: 'p1', move: PlayerMove.hit, expectedRevision: 3)),
-      throwsA(isA<CommandRejection>()));
+    expect(
+        () => executor.execute(const PlayerCommand(
+            playerId: 'p1', move: PlayerMove.hit, expectedRevision: 3)),
+        throwsA(isA<CommandRejection>()));
     expect(round.applied, 0);
     expect(executor.state.revision, 0);
   });
@@ -50,9 +51,10 @@ void main() {
   test('engine rejection does not publish a new revision', () {
     final round = FakeRound()..fail = true;
     final executor = CommandExecutor(round: round);
-    expect(() => executor.execute(const PlayerCommand(
-      playerId: 'p1', move: PlayerMove.hit, expectedRevision: 0)),
-      throwsStateError);
+    expect(
+        () => executor.execute(const PlayerCommand(
+            playerId: 'p1', move: PlayerMove.hit, expectedRevision: 0)),
+        throwsStateError);
     expect(executor.state.revision, 0);
   });
 
@@ -60,7 +62,7 @@ void main() {
     final round = FakeRound();
     final executor = CommandExecutor(round: round);
     final result = executor.execute(const PlayerCommand(
-      playerId: 'p1', move: PlayerMove.stand, expectedRevision: 0));
+        playerId: 'p1', move: PlayerMove.stand, expectedRevision: 0));
     expect(result.state.phase, TablePhase.dealerTurn);
     expect(result.state.activePlayerId, isNull);
     expect(result.state.legalMoves, isEmpty);
