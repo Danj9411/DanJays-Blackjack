@@ -41,6 +41,15 @@ class BlackjackRound {
     if (seats.any((s) => s.additionalStakeUnits < 0)) {
       throw ArgumentError('Negative additional stake units');
     }
+    // A one-deck game is only allowed at tables with one or two player seats.
+    // The dealer is not counted as a player seat.
+    if (seats.length > 2 && config.decks < 2) {
+      throw ArgumentError('Tables with more than two players require at least two decks');
+    }
+    // Real shoes must match the selected deck count. Ordered test shoes are exempt.
+    if (shoe.configuredDecks != null && shoe.configuredDecks != config.decks) {
+      throw ArgumentError('Shoe deck count does not match rules configuration');
+    }
   }
 
   List<PlayingCard> get visibleCards => List.unmodifiable(_visible);
