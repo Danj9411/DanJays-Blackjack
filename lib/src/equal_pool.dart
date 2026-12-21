@@ -1,5 +1,6 @@
-/// Financial values are stored as integer quarter-dollar units.
-/// This module handles pool membership and distributions, not blackjack bets.
+import 'wager_ledger.dart';
+
+/// Financial values are integer quarter-dollar units.
 class PoolMember {
   final String id;
   final bool isHuman;
@@ -16,6 +17,7 @@ class PoolLedger {
   int _potUnits = 0;
   int _nextJoinOrder = 0;
   bool _closed = false;
+  WagerLedger? _activeWagers;
 
   PoolLedger({required this.minimumBetUnits}) {
     if (minimumBetUnits <= 0) {
@@ -23,35 +25,69 @@ class PoolLedger {
     }
   }
 
-  int get potUnits => _potUnits;
+  int get potUnits => _activeWagers?.potUnits ?? _potUnits;
   int get reserveUnits => minimumBetUnits * 2 * _members.length;
   List<PoolMember> get members => List.unmodifiable(_members);
   bool get isClosed => _closed;
+  bool get isBetting => _activeWagers != null;
 
-  /// All existing members have one equal claim on the current pot.
-  /// The first member seeds the initial two-minimum-bet reserve.
+  /// Start an escrow window. While open, the wager ledger owns balances and
+  /// pool funds; membership, distribution and closing are locked.
+  WagerLedger beginBetting() {
+    _ensureIdle();
+    if (_members.isEmpty) throw StateError('No players at table');
+    final ledger = WagerLedger(
+      balances: {for (final m in _members) m.id: m.balanceUnits},
+      potUnits: _potUnits,
+    );
+    _activeWagers = ledger;
+    return ledger;
+  }
+
+  /// Atomically copy the fully settled wager window back to the pool.
+  /// A window with outstanding escrow cannot be committed.
+  void finishBetting(WagerLedger ledger) {
+    if (!identical(_activeWagers, ledger)) {
+      throw StateError('Not the active betting window');
+    }
+    if (ledger.escrow.isNotEmpty) {
+      throw StateError('Outstanding wagers must be settled');
+    }
+    final balances = ledger.balances;
+    if (balances.length != _members.length ||
+        _members.any((m) => !balances.containsKey(m.id))) {
+      throw StateError('Wager membership mismatch');
+    }
+    for (final member in _members) {
+      member.balanceUnits = balances[member.id]!;
+    }
+    _potUnits = ledger.potUnits;
+    _activeWagers = null;
+  }
+
   int requiredBuyInUnits() => _members.isEmpty
       ? minimumBetUnits * 2
       : _potUnits ~/ _members.length;
 
   int join(String id, {required bool isHuman, required int balanceUnits}) {
-    _ensureOpen();
+    _ensureIdle();
     if (id.isEmpty || balanceUnits < 0 ||
         _members.any((m) => m.id == id) ||
         _departedHumans.any((m) => m.id == id)) {
       throw ArgumentError('Invalid or duplicate participant');
     }
     final buyIn = requiredBuyInUnits();
-    if (balanceUnits < buyIn) throw StateError('Insufficient funds for pool buy-in');
+    if (balanceUnits < buyIn) {
+      throw StateError('Insufficient funds for pool buy-in');
+    }
     _members.add(PoolMember._(id, isHuman, balanceUnits - buyIn, _nextJoinOrder++));
     _potUnits += buyIn;
     return buyIn;
   }
 
-  /// Pool distribution requests in the same decision window should invoke
-  /// this method once. The largest equal payout preserves the reserve.
+  /// Call once per decision window for coalesced equal distributions.
   int distribute() {
-    _ensureOpen();
+    _ensureIdle();
     if (_members.isEmpty) return 0;
     final available = _potUnits - reserveUnits;
     if (available < _members.length) return 0;
@@ -63,10 +99,8 @@ class PoolLedger {
     return perMember;
   }
 
-  /// Departures occur only between hands. The member receives one equal
-  /// share, rounded down to a quarter; any remainder stays in the pool.
   int leave(String id) {
-    _ensureOpen();
+    _ensureIdle();
     final index = _members.indexWhere((m) => m.id == id);
     if (index < 0) throw ArgumentError.value(id, 'id');
     final share = _potUnits ~/ _members.length;
@@ -77,12 +111,10 @@ class PoolLedger {
     return share;
   }
 
-  /// Final settlement: all active members receive equal quarter-unit shares.
-  /// Any leftover units go to the human with the lowest final bankroll;
-  /// ties are resolved by earliest join order, including departed humans.
-  /// Returns the pity recipient ID, or null when no human is eligible.
+  /// Final equal payout; residual quarters are Pity Money to the lowest
+  /// bankroll human, ties broken by earliest human join order.
   String? close() {
-    _ensureOpen();
+    _ensureIdle();
     if (_members.isNotEmpty) {
       final share = _potUnits ~/ _members.length;
       for (final member in _members) {
@@ -104,7 +136,10 @@ class PoolLedger {
     return recipient?.id;
   }
 
-  void _ensureOpen() {
+  void _ensureIdle() {
     if (_closed) throw StateError('Pool is closed');
+    if (_activeWagers != null) {
+      throw StateError('Finish outstanding wagers first');
+    }
   }
 }
