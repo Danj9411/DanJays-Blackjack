@@ -1,7 +1,9 @@
 /// Quarter-dollar accounting. All monetary values are integer units.
-enum WagerOutcome { blackjack, win, loss, push, surrender }
+enum WagerOutcome {
+  blackjack, win, loss, push, surrender,
+  insuranceWin, insuranceLoss, evenMoney,
+}
 
-/// One result for a uniquely identified, escrowed hand.
 class WagerResult {
   final String playerId;
   final String handKey;
@@ -43,7 +45,6 @@ class WagerLedger {
     _owners[handKey] = playerId;
   }
 
-  /// For double-down. Splits require a distinct wager for each new hand.
   void increase(String playerId, String handKey, int extraUnits) {
     _checkOwner(playerId, handKey);
     if (extraUnits <= 0) throw ArgumentError.value(extraUnits, 'extraUnits');
@@ -54,16 +55,12 @@ class WagerLedger {
     _escrow[handKey] = _escrow[handKey]! + extraUnits;
   }
 
-  /// A repeated/unknown single-hand settlement is an invalid argument,
-  /// even when the escrow is now empty. Preserve that public API contract.
   int settle(String playerId, String handKey, WagerOutcome outcome) {
     _checkOwner(playerId, handKey);
     return settleBatch([WagerResult(playerId, handKey, outcome)])[handKey]!;
   }
 
-  /// Validate every hand and the combined net pot change BEFORE mutating.
-  /// Netting losses against wins permits a table to settle as one transaction.
-  /// All escrowed hands must be included; partial batches are rejected.
+  /// All escrowed hands must be included; validate net funds before mutation.
   Map<String, int> settleBatch(List<WagerResult> results) {
     if (results.isEmpty || results.length != _escrow.length) {
       throw StateError('Settlement must include every outstanding wager');
@@ -78,8 +75,9 @@ class WagerLedger {
       final stake = _escrow[result.handKey]!;
       final payout = switch (result.outcome) {
         WagerOutcome.blackjack => stake + (stake * 3 ~/ 2),
-        WagerOutcome.win => stake * 2,
-        WagerOutcome.loss => 0,
+        WagerOutcome.win || WagerOutcome.evenMoney => stake * 2,
+        WagerOutcome.insuranceWin => stake * 3,
+        WagerOutcome.loss || WagerOutcome.insuranceLoss => 0,
         WagerOutcome.push => stake,
         WagerOutcome.surrender => stake ~/ 2,
       };
@@ -87,7 +85,6 @@ class WagerLedger {
       netPot += stake - payout;
     }
     if (netPot < 0) throw StateError('Insufficient pool funds for batch');
-    // All checks complete. No fallible operations remain in the commit phase.
     for (final result in results) {
       _balances[result.playerId] = _balances[result.playerId]! +
           payouts[result.handKey]!;
