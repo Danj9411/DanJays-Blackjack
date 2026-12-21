@@ -29,8 +29,12 @@ Set<PlayerAction> legalActions(PlayerHand hand, {
 }
 
 HandOutcome compareHand(PlayerHand hand, List<PlayingCard> dealer) {
-  if (hand.surrendered) return HandOutcome.surrender;
-  if (hand.isBust) return HandOutcome.loss;
+  if (hand.surrendered) {
+    return HandOutcome.surrender;
+  }
+  if (hand.isBust) {
+    return HandOutcome.loss;
+  }
   final dealerValue = evaluateHand(dealer);
   final dealerNatural = dealer.length == 2 && dealerValue.total == 21;
   if (dealerNatural) return hand.isNatural ? HandOutcome.push : HandOutcome.loss;
