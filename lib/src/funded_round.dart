@@ -46,15 +46,13 @@ class FundedRound {
     wagers.addFunds(playerId, units);
   }
 
-  /// Either everyone contributes or nobody does. Once funded, settle the
-  /// entire table and close the escrow window in the same operation.
+  /// Validate and commit all equal contributions and all payouts together.
   int fundPendingSettlement() {
     final results = _pendingResults;
     if (results == null || _settled || round.phase != RoundPhase.finished) {
       throw StateError('No completed round awaiting settlement');
     }
-    final each = wagers.fundSettlementShortfallEqually(results);
-    wagers.settleBatch(results);
+    final each = wagers.settleWithEqualFunding(results);
     pool.finishBetting(wagers);
     _pendingResults = null;
     _settled = true;
