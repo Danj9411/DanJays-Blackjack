@@ -54,8 +54,12 @@ class WagerLedger {
     _escrow[handKey] = _escrow[handKey]! + extraUnits;
   }
 
-  int settle(String playerId, String handKey, WagerOutcome outcome) =>
-      settleBatch([WagerResult(playerId, handKey, outcome)])[handKey]!;
+  /// A repeated/unknown single-hand settlement is an invalid argument,
+  /// even when the escrow is now empty. Preserve that public API contract.
+  int settle(String playerId, String handKey, WagerOutcome outcome) {
+    _checkOwner(playerId, handKey);
+    return settleBatch([WagerResult(playerId, handKey, outcome)])[handKey]!;
+  }
 
   /// Validate every hand and the combined net pot change BEFORE mutating.
   /// Netting losses against wins permits a table to settle as one transaction.
