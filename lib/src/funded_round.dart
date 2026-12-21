@@ -1,18 +1,20 @@
 import 'equal_pool.dart';
+import 'insurance_settlement.dart';
 import 'round.dart';
 import 'round_settlement.dart';
 import 'rules.dart';
 import 'wager_ledger.dart';
 
-/// Coordinates one round's wagers and gameplay. Call start once, then act.
-/// This is an initial synchronous coordinator, not a full transaction rollback
-/// mechanism for unexpected engine failures after card draws.
+/// Coordinates gameplay, wagers and an optional insurance decision window.
+/// Unexpected engine exceptions still require transaction rollback work.
 class FundedRound {
   final PoolLedger pool;
   final BlackjackRound round;
   final Map<String, int> stakes;
+  final Map<String, InsuranceChoice> _choices = {};
   WagerLedger? _wagers;
   bool _settled = false;
+  bool _insuranceOffered = false;
 
   FundedRound(this.pool, this.round, Map<String, int> stakes)
       : stakes = Map.unmodifiable(stakes);
@@ -24,6 +26,11 @@ class FundedRound {
   }
 
   bool get isSettled => _settled;
+  bool get isInsuranceDecision => round.phase == RoundPhase.insuranceDecision;
+  Map<String, InsuranceChoice> get insuranceChoices => Map.unmodifiable(_choices);
+  Set<String> get pendingInsurancePlayers => isInsuranceDecision
+      ? round.seats.map((s) => s.seatId).where((id) => !_choices.containsKey(id)).toSet()
+      : <String>{};
 
   void start() {
     if (_wagers != null || round.phase != RoundPhase.notStarted) {
@@ -34,7 +41,6 @@ class FundedRound {
         stakes.values.any((v) => v <= 0)) {
       throw ArgumentError('Exactly one positive initial stake per seat required');
     }
-    // Reject an insufficient initial deal before opening financial escrow.
     round.shoe.ensureAvailable(2 * (round.seats.length + 1));
     for (final seat in round.seats) {
       final member = pool.members.where((m) => m.id == seat.seatId);
@@ -47,8 +53,26 @@ class FundedRound {
       ledger.place(seat.seatId, seat.hands.first.id, stakes[seat.seatId]!);
     }
     _wagers = ledger;
-    round.start();
+    round.start(offerInsurance: true);
+    _insuranceOffered = isInsuranceDecision;
     _settleIfFinished();
+  }
+
+  /// Each seat decides once. The dealer hole card stays hidden until the last
+  /// choice is recorded. 'none' explicitly declines insurance/even money.
+  void chooseInsurance(String playerId, InsuranceChoice choice) {
+    if (!isInsuranceDecision || _wagers == null) {
+      throw StateError('No insurance decision pending');
+    }
+    if (!pendingInsurancePlayers.contains(playerId)) {
+      throw StateError('Unknown player or insurance choice already recorded');
+    }
+    InsuranceSettlement.choose(round, wagers, playerId, choice, stakes[playerId]!);
+    _choices[playerId] = choice;
+    if (pendingInsurancePlayers.isEmpty) {
+      round.resolveInsuranceDecision();
+      _settleIfFinished();
+    }
   }
 
   void act(String playerId, PlayerAction action) {
@@ -80,7 +104,11 @@ class FundedRound {
 
   void _settleIfFinished() {
     if (_settled || round.phase != RoundPhase.finished) return;
-    RoundSettlement.settleRound(round, wagers);
+    if (_insuranceOffered) {
+      InsuranceSettlement.settleRound(round, wagers, _choices);
+    } else {
+      RoundSettlement.settleRound(round, wagers);
+    }
     pool.finishBetting(wagers);
     _settled = true;
   }
