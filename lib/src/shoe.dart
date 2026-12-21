@@ -7,7 +7,12 @@ class Shoe {
   final List<PlayingCard> _discard = [];
   final Random _random;
 
-  Shoe(int decks, {Random? random}) : _random = random ?? Random.secure() {
+  /// Null for deterministic test shoes, which contain arbitrary card sequences.
+  final int? configuredDecks;
+
+  Shoe(int decks, {Random? random})
+      : configuredDecks = decks,
+        _random = random ?? Random.secure() {
     if (decks < 1) throw ArgumentError.value(decks, 'decks');
     var id = 0;
     for (var d = 0; d < decks; d++) {
@@ -21,7 +26,9 @@ class Shoe {
   }
 
   /// First card in [dealOrder] will be drawn first. Useful for repeatable tests.
-  Shoe.ordered(List<PlayingCard> dealOrder) : _random = Random(1) {
+  Shoe.ordered(List<PlayingCard> dealOrder)
+      : configuredDecks = null,
+        _random = Random(1) {
     if (dealOrder.map((c) => c.id).toSet().length != dealOrder.length) {
       throw ArgumentError('Duplicate card IDs');
     }
