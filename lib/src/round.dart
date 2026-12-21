@@ -1,0 +1,175 @@
+import 'card.dart';
+import 'config.dart';
+import 'hand.dart';
+import 'rules.dart';
+import 'shoe.dart';
+
+enum RoundPhase { notStarted, playerTurns, dealerTurn, finished }
+
+/// A seat's available additional stakes are reserved by the session/economy layer.
+/// M1 uses abstract whole-stake units, never a bankroll or pot.
+class RoundSeat {
+  final String seatId;
+  final List<PlayerHand> hands;
+  int additionalStakeUnits;
+  int _handSerial = 1;
+
+  RoundSeat(this.seatId, {this.additionalStakeUnits = 0})
+      : hands = [PlayerHand('$seatId-h1')];
+
+  String nextHandId() => '$seatId-h${++_handSerial}';
+}
+
+/// Rules-only round. No betting, timer, networking or pot mutations.
+class BlackjackRound {
+  final RulesConfig config;
+  final Shoe shoe;
+  final List<RoundSeat> seats;
+  final List<PlayingCard> dealerCards = [];
+  final List<PlayingCard> _visible = [];
+  RoundPhase phase = RoundPhase.notStarted;
+  int currentSeatIndex = 0;
+  int currentHandIndex = 0;
+  bool _discardsCollected = false;
+
+  BlackjackRound(this.shoe, this.seats, {this.config = const RulesConfig()}) {
+    config.validate();
+    if (seats.isEmpty || seats.length > config.maxSeats ||
+        seats.map((s) => s.seatId).toSet().length != seats.length) {
+      throw ArgumentError('Invalid or duplicate seats');
+    }
+    if (seats.any((s) => s.additionalStakeUnits < 0)) {
+      throw ArgumentError('Negative additional stake units');
+    }
+  }
+
+  List<PlayingCard> get visibleCards => List.unmodifiable(_visible);
+  bool get holeCardRevealed => phase == RoundPhase.dealerTurn || phase == RoundPhase.finished;
+  List<PlayingCard> get publicDealerCards => dealerCards.isEmpty
+      ? []
+      : List.unmodifiable(holeCardRevealed ? dealerCards : [dealerCards.first]);
+  RoundSeat? get activeSeat => phase == RoundPhase.playerTurns ? seats[currentSeatIndex] : null;
+  PlayerHand? get activeHand => phase == RoundPhase.playerTurns
+      ? seats[currentSeatIndex].hands[currentHandIndex] : null;
+  bool get dealerNatural => dealerCards.length == 2 && evaluateHand(dealerCards).total == 21;
+
+  void start() {
+    if (phase != RoundPhase.notStarted) throw StateError('Round already started');
+    // Deal one card per seat, then one dealer card, twice.
+    for (var pass = 0; pass < 2; pass++) {
+      for (final seat in seats) {
+        final card = shoe.draw();
+        seat.hands.first.cards.add(card);
+        _visible.add(card);
+      }
+      final card = shoe.draw();
+      dealerCards.add(card);
+      if (pass == 0) _visible.add(card);
+    }
+    if (dealerNatural) {
+      _revealHole();
+      phase = RoundPhase.finished;
+    } else {
+      phase = RoundPhase.playerTurns;
+      _advancePastCompletedHands();
+    }
+  }
+
+  void _revealHole() {
+    if (dealerCards.length == 2 && !_visible.contains(dealerCards[1])) {
+      _visible.add(dealerCards[1]);
+    }
+  }
+
+  Set<PlayerAction> get allowedActions {
+    final hand = activeHand;
+    final seat = activeSeat;
+    if (hand == null || seat == null) return {};
+    return legalActions(hand, handCount: seat.hands.length,
+        availableAdditionalStakeUnits: seat.additionalStakeUnits,
+        maxHands: config.maxHandsPerSeat);
+  }
+
+  void act(String seatId, PlayerAction action) {
+    if (phase != RoundPhase.playerTurns || activeSeat?.seatId != seatId) {
+      throw StateError("Not this seat's turn");
+    }
+    if (!allowedActions.contains(action)) throw StateError('Illegal action');
+    final seat = activeSeat!;
+    final hand = activeHand!;
+    switch (action) {
+      case PlayerAction.hit:
+        final card = shoe.draw();
+        hand.cards.add(card); _visible.add(card);
+        if (hand.value.total >= 21) hand.finished = true;
+      case PlayerAction.stand:
+        hand.finished = true;
+      case PlayerAction.doubleDown:
+        seat.additionalStakeUnits--;
+        hand.doubled = true;
+        final card = shoe.draw();
+        hand.cards.add(card); _visible.add(card);
+        hand.finished = true;
+      case PlayerAction.surrender:
+        hand.surrendered = true;
+        hand.finished = true;
+      case PlayerAction.split:
+        seat.additionalStakeUnits--;
+        final firstCard = hand.cards[0];
+        final secondCard = hand.cards[1];
+        final first = PlayerHand(hand.id, isSplitHand: true, cards: [firstCard]);
+        final second = PlayerHand(seat.nextHandId(), isSplitHand: true, cards: [secondCard]);
+        seat.hands[currentHandIndex] = first;
+        seat.hands.insert(currentHandIndex + 1, second);
+        final draw1 = shoe.draw(); first.cards.add(draw1); _visible.add(draw1);
+        final draw2 = shoe.draw(); second.cards.add(draw2); _visible.add(draw2);
+    }
+    _advancePastCompletedHands();
+  }
+
+  void _advancePastCompletedHands() {
+    while (currentSeatIndex < seats.length) {
+      final hand = seats[currentSeatIndex].hands[currentHandIndex];
+      if (hand.value.total >= 21) hand.finished = true;
+      if (!hand.finished) return;
+      currentHandIndex++;
+      if (currentHandIndex >= seats[currentSeatIndex].hands.length) {
+        currentSeatIndex++;
+        currentHandIndex = 0;
+      }
+    }
+    phase = RoundPhase.dealerTurn;
+    _revealHole();
+    // The dealer need not draw if every player busted or surrendered.
+    final anyLive = seats.any((s) => s.hands.any((h) => !h.isBust && !h.surrendered));
+    if (anyLive) {
+      while (dealerShouldHit(dealerCards, hitSoft17: config.dealerHitsSoft17)) {
+        final card = shoe.draw();
+        dealerCards.add(card); _visible.add(card);
+      }
+    }
+    phase = RoundPhase.finished;
+  }
+
+  Map<String, List<HandOutcome>> outcomes() {
+    if (phase != RoundPhase.finished) throw StateError('Round not finished');
+    return {
+      for (final seat in seats)
+        seat.seatId: List.unmodifiable(seat.hands.map((h) => compareHand(h, dealerCards)))
+    };
+  }
+
+  void collectDiscards() {
+    if (phase != RoundPhase.finished || _discardsCollected) {
+      throw StateError('Can only collect discards once after round finishes');
+    }
+    shoe.collectDiscards([
+      ...dealerCards,
+      for (final seat in seats) ...seat.hands.expand((h) => h.cards),
+    ]);
+    _discardsCollected = true;
+  }
+
+  bool shouldReshuffleAtBoundary() =>
+      shoe.remaining < seats.length * config.reshuffleThresholdPerSeat;
+}
