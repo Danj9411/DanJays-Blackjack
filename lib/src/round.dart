@@ -57,6 +57,8 @@ class BlackjackRound {
     if (phase != RoundPhase.notStarted) {
       throw StateError('Round already started');
     }
+    // Fail before changing any hands if the shoe cannot supply the initial deal.
+    shoe.ensureAvailable(2 * (seats.length + 1));
     // Deal one card per seat, then one dealer card, twice.
     for (var pass = 0; pass < 2; pass++) {
       for (final seat in seats) {
@@ -107,15 +109,18 @@ class BlackjackRound {
       case PlayerAction.stand:
         hand.finished = true;
       case PlayerAction.doubleDown:
+        // Draw first so a failed draw cannot consume stake or change hand flags.
+        final card = shoe.draw();
         seat.additionalStakeUnits--;
         hand.doubled = true;
-        final card = shoe.draw();
         hand.cards.add(card); _visible.add(card);
         hand.finished = true;
       case PlayerAction.surrender:
         hand.surrendered = true;
         hand.finished = true;
       case PlayerAction.split:
+        // Preflight both cards before altering the original hand or stake.
+        final draws = shoe.drawMany(2);
         seat.additionalStakeUnits--;
         final firstCard = hand.cards[0];
         final secondCard = hand.cards[1];
@@ -123,8 +128,8 @@ class BlackjackRound {
         final second = PlayerHand(seat.nextHandId(), isSplitHand: true, cards: [secondCard]);
         seat.hands[currentHandIndex] = first;
         seat.hands.insert(currentHandIndex + 1, second);
-        final draw1 = shoe.draw(); first.cards.add(draw1); _visible.add(draw1);
-        final draw2 = shoe.draw(); second.cards.add(draw2); _visible.add(draw2);
+        first.cards.add(draws[0]); _visible.add(draws[0]);
+        second.cards.add(draws[1]); _visible.add(draws[1]);
     }
     _advancePastCompletedHands();
   }
