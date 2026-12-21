@@ -4,7 +4,7 @@ import 'wager_ledger.dart';
 
 /// Maps completed blackjack hands into one atomic financial settlement.
 class RoundSettlement {
-  static Map<String, int> settleRound(BlackjackRound round, WagerLedger wagers) {
+  static List<WagerResult> resultsForRound(BlackjackRound round) {
     if (round.phase != RoundPhase.finished) {
       throw StateError('Cannot settle an unfinished round');
     }
@@ -23,8 +23,11 @@ class RoundSettlement {
         results.add(WagerResult(seat.seatId, seat.hands[i].id, outcome));
       }
     }
-    return wagers.settleBatch(results);
+    return List.unmodifiable(results);
   }
+
+  static Map<String, int> settleRound(BlackjackRound round, WagerLedger wagers) =>
+      wagers.settleBatch(resultsForRound(round));
 
   /// Retained for existing callers; refuses multiple seats/hands.
   static int settleSingleHand(BlackjackRound round, WagerLedger wagers) {
