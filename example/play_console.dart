@@ -31,13 +31,21 @@ void main() {
           stdout.writeln('${hand.id}: ${cards(hand.cards)} (total ${hand.value.total})');
         }
         if (funded.isInsuranceDecision) {
-          stdout.write('Insurance [i], even money [e], decline [n]: ');
+          final canTakeEvenMoney = round.seats.single.hands.first.isNatural;
+          stdout.write(canTakeEvenMoney
+              ? 'Insurance [i], even money [e], decline [n]: '
+              : 'Insurance [i], decline [n]: ');
           final input = stdin.readLineSync()?.trim().toLowerCase();
           final choice = switch (input) {
             'i' => InsuranceChoice.insurance,
-            'e' => InsuranceChoice.evenMoney,
-            _ => InsuranceChoice.none,
+            'e' when canTakeEvenMoney => InsuranceChoice.evenMoney,
+            'n' => InsuranceChoice.none,
+            _ => null,
           };
+          if (choice == null) {
+            stdout.writeln('Choose one of the displayed options.');
+            continue;
+          }
           try {
             funded.chooseInsurance('you', choice);
           } on StateError catch (error) {
