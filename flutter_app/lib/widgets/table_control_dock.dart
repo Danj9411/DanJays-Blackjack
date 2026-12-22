@@ -23,7 +23,7 @@ class TableControlDock extends StatelessWidget {
             child: Align(alignment: Alignment.bottomLeft, child: chips!)),
           Expanded(child: Align(alignment: Alignment.bottomRight, child: actions)),
         ]),
-      if (error != null) error!,
+      ?error,
     ]);
   });
 }
