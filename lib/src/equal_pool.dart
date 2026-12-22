@@ -14,6 +14,7 @@ class PoolLedger {
   final int minimumBetUnits;
   final List<PoolMember> _members = [];
   final List<PoolMember> _departedHumans = [];
+  final Map<String, PoolMember> _inactiveHumans = {};
   int _potUnits = 0;
   int _nextJoinOrder = 0;
   bool _closed = false;
@@ -28,21 +29,18 @@ class PoolLedger {
   int get potUnits => _activeWagers?.potUnits ?? _potUnits;
   int get reserveUnits => minimumBetUnits * 2 * _members.length;
   List<PoolMember> get members => List.unmodifiable(_members);
+  Map<String, int> get inactiveHumanBalances => Map.unmodifiable(
+      {for (final entry in _inactiveHumans.entries) entry.key: entry.value.balanceUnits});
   bool get isClosed => _closed;
   bool get isBetting => _activeWagers != null;
   bool get needsReplenishment => _members.isNotEmpty && potUnits < reserveUnits;
 
-  /// Required equal payment in quarter-dollar units. Integer ceiling ensures
-  /// every member pays identically and the final pot reaches the reserve.
   int get replenishmentPerMemberUnits {
     if (!needsReplenishment) return 0;
     final shortfall = reserveUnits - potUnits;
     return (shortfall + _members.length - 1) ~/ _members.length;
   }
 
-  /// Transfer the same amount from every member to the pot, all or nothing.
-  /// If any member cannot afford it, nobody is charged. Call only between hands.
-  /// A member may instead color up via leave(), then retry with fewer members.
   int replenish() {
     _ensureIdle();
     if (_members.isEmpty) throw StateError('No players at table');
@@ -58,8 +56,6 @@ class PoolLedger {
     return perMember;
   }
 
-  /// Explicitly add external funds to a member's bankroll between hands.
-  /// This is not a color up; color up means leave() with a pot share.
   void addFunds(String id, int units) {
     _ensureIdle();
     if (units <= 0) throw ArgumentError.value(units, 'units');
@@ -68,8 +64,6 @@ class PoolLedger {
     matches.single.balanceUnits += units;
   }
 
-  /// Start an escrow window. While open, the wager ledger owns balances and
-  /// pool funds; membership, distribution and closing are locked.
   WagerLedger beginBetting() {
     _ensureIdle();
     if (_members.isEmpty) throw StateError('No players at table');
@@ -84,8 +78,6 @@ class PoolLedger {
     return ledger;
   }
 
-  /// Abort a failed betting-window initialization without copying uncommitted
-  /// wager changes into the pool. Only the active ledger can be aborted.
   void abortBetting(WagerLedger ledger) {
     if (!identical(_activeWagers, ledger)) {
       throw StateError('Not the active betting window');
@@ -93,8 +85,6 @@ class PoolLedger {
     _activeWagers = null;
   }
 
-  /// Atomically copy the fully settled wager window back to the pool.
-  /// A window with outstanding escrow cannot be committed.
   void finishBetting(WagerLedger ledger) {
     if (!identical(_activeWagers, ledger)) {
       throw StateError('Not the active betting window');
@@ -122,7 +112,8 @@ class PoolLedger {
     _ensureIdle();
     if (id.isEmpty || balanceUnits < 0 ||
         _members.any((m) => m.id == id) ||
-        _departedHumans.any((m) => m.id == id)) {
+        _departedHumans.any((m) => m.id == id) ||
+        _inactiveHumans.containsKey(id)) {
       throw ArgumentError('Invalid or duplicate participant');
     }
     final buyIn = requiredBuyInUnits();
@@ -134,7 +125,40 @@ class PoolLedger {
     return buyIn;
   }
 
-  /// Call once per decision window for coalesced equal distributions.
+  /// Only call after every wager in the current round has settled.
+  /// Expired disconnects receive their equal pot share; settlement forfeitures
+  /// do not. Neither path silently changes any outstanding escrow.
+  int deactivateAfterSettlement(String id, {required bool forfeitAndLeave}) {
+    _ensureIdle();
+    final index = _members.indexWhere((m) => m.id == id);
+    if (index < 0 || !_members[index].isHuman) {
+      throw ArgumentError.value(id, 'id');
+    }
+    final member = _members.removeAt(index);
+    final share = forfeitAndLeave ? 0 : _potUnits ~/ ( _members.length + 1);
+    member.balanceUnits += share;
+    _potUnits -= share;
+    _inactiveHumans[id] = member;
+    return share;
+  }
+
+  /// Returning player uses the original identity and saved bankroll.
+  /// Authentication and safe round-boundary admission are host responsibilities.
+  int rejoinInactive(String id) {
+    _ensureIdle();
+    final member = _inactiveHumans[id];
+    if (member == null) throw ArgumentError.value(id, 'id');
+    final buyIn = requiredBuyInUnits();
+    if (member.balanceUnits < buyIn) {
+      throw StateError('Insufficient saved bankroll for returning buy-in');
+    }
+    _inactiveHumans.remove(id);
+    member.balanceUnits -= buyIn;
+    _members.add(member);
+    _potUnits += buyIn;
+    return buyIn;
+  }
+
   int distribute() {
     _ensureIdle();
     if (_members.isEmpty) return 0;
@@ -148,7 +172,7 @@ class PoolLedger {
     return perMember;
   }
 
-  /// Color up: pay the departing member their equal share of the pot.
+  /// Ordinary Color Up: pay the departing member their equal pot share.
   int leave(String id) {
     _ensureIdle();
     final index = _members.indexWhere((m) => m.id == id);
@@ -161,8 +185,6 @@ class PoolLedger {
     return share;
   }
 
-  /// Final equal payout; residual quarters are Pity Money to the lowest
-  /// bankroll human, ties broken by earliest human join order.
   String? close() {
     _ensureIdle();
     if (_members.isNotEmpty) {
@@ -172,7 +194,8 @@ class PoolLedger {
       }
       _potUnits -= share * _members.length;
     }
-    final humans = [..._departedHumans, ..._members.where((m) => m.isHuman)];
+    final humans = [..._departedHumans, ..._inactiveHumans.values,
+        ..._members.where((m) => m.isHuman)];
     humans.sort((a, b) {
       final byBalance = a.balanceUnits.compareTo(b.balanceUnits);
       return byBalance != 0 ? byBalance : a.joinOrder.compareTo(b.joinOrder);
