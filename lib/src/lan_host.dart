@@ -2,17 +2,20 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'lan_invites.dart';
+import 'lan_table_snapshot.dart';
+import 'table_projection.dart';
 
-/// LAN transport: ping and one-time invitation admission only.
-/// No player actions, bankrolls or table projections are transmitted yet.
+/// LAN transport for invitation admission and read-only player table views.
+/// Player actions are not accepted yet.
 class LanHost {
   final ServerSocket _server;
   final LanInvites invites;
+  final TableView Function(String playerId)? tableForPlayer;
   final Set<Socket> _clients = {};
   final Map<Socket, String> _seats = {};
   bool _closed = false;
 
-  LanHost._(this._server, this.invites) {
+  LanHost._(this._server, this.invites, this.tableForPlayer) {
     _server.listen(_accept);
   }
 
@@ -25,13 +28,14 @@ class LanHost {
     InternetAddress? address,
     int port = 0,
     LanInvites? invites,
+    TableView Function(String playerId)? tableForPlayer,
   }) async {
     if (port < 0 || port > 65535) {
       throw ArgumentError.value(port, 'port');
     }
     final server = await ServerSocket.bind(
         address ?? InternetAddress.loopbackIPv4, port);
-    return LanHost._(server, invites ?? LanInvites());
+    return LanHost._(server, invites ?? LanInvites(), tableForPlayer);
   }
 
   void _accept(Socket socket) {
@@ -67,11 +71,25 @@ class LanHost {
                 reply = {'type': 'joined', 'playerId': playerId};
               }
             }
+          } else if (request['type'] == 'get_table' && request.length == 1) {
+            final playerId = _seats[socket];
+            if (playerId == null) {
+              reply = {'type': 'error', 'message': 'Join required'};
+            } else if (tableForPlayer == null) {
+              reply = {'type': 'error', 'message': 'Table unavailable'};
+            } else {
+              // The host supplies the identity, never the requesting client.
+              reply = LanTableSnapshot.encode(tableForPlayer!(playerId));
+            }
           } else {
             reply = {'type': 'error', 'message': 'Unsupported request'};
           }
         } on FormatException {
           reply = {'type': 'error', 'message': 'Invalid JSON'};
+        } on ArgumentError {
+          reply = {'type': 'error', 'message': 'Table unavailable'};
+        } on StateError {
+          reply = {'type': 'error', 'message': 'Table unavailable'};
         }
         socket.write('${jsonEncode(reply)}\n');
       },
