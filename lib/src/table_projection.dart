@@ -1,6 +1,8 @@
 import 'blackjack_session.dart';
 import 'card.dart';
+import 'insurance_settlement.dart';
 import 'rules.dart';
+import 'wager_ledger.dart';
 
 /// A card face without the physical shoe identifier.
 class CardFace {
@@ -16,9 +18,13 @@ class HandView {
   final bool finished;
   final bool surrendered;
   final bool doubled;
+  final int? wagerUnits;
+  final WagerOutcome? settledOutcome;
+  final int? netResultUnits;
   const HandView(this.handId, this.cards,
       {required this.finished, required this.surrendered,
-      required this.doubled});
+      required this.doubled, this.wagerUnits, this.settledOutcome,
+      this.netResultUnits});
 }
 
 class SeatView {
@@ -70,10 +76,21 @@ class TableView {
   });
 }
 
-/// Produces a detached view without leaking the dealer's hidden card or
-/// another member's bankroll. Never expose FundedRound or WagerLedger directly
-/// to an untrusted client.
 class TableProjection {
+  /// Net result for the main wager, excluding any separate insurance/side bets.
+  /// Mirrors the quarter-unit payout rules of WagerLedger.
+  static int netMainResult(int stake, WagerOutcome outcome) {
+    final payout = switch (outcome) {
+      WagerOutcome.blackjack => stake + (stake * 3 ~/ 2),
+      WagerOutcome.win || WagerOutcome.evenMoney => stake * 2,
+      WagerOutcome.push => stake,
+      WagerOutcome.surrender => stake ~/ 2,
+      WagerOutcome.loss => 0,
+      _ => throw ArgumentError.value(outcome, 'outcome', 'Not a main-hand result'),
+    };
+    return payout - stake;
+  }
+
   static TableView forPlayer(BlackjackSession session, String viewerId) {
     final members = session.pool.members.where((m) => m.id == viewerId);
     if (members.length != 1) {
@@ -81,13 +98,19 @@ class TableProjection {
     }
     final funded = session.currentRound;
     final round = funded?.round;
-    final ledger = funded?.wagers;
+    final ledger = funded == null ? null : funded.wagers;
     final dealer = round?.publicDealerCards ?? const <PlayingCard>[];
+    final hiddenCount = round == null ? 0 : round.dealerCards.length - dealer.length;
     final active = round?.activeSeat?.seatId;
     final actions = active == viewerId && funded != null &&
             !funded.isSettlementPending && !funded.isSettled
         ? round!.allowedActions
         : <PlayerAction>{};
+    // Results are never exposed while settlement is pending or the dealer
+    // still has hidden cards, even if individual hands have finished.
+    final canShowResults = funded?.isSettled == true &&
+        session.phase == SessionPhase.roundSettled && hiddenCount == 0;
+    final outcomes = canShowResults ? round!.outcomes() : null;
     return TableView(
       phase: session.phase,
       roundNumber: session.completedRounds + 1,
@@ -107,21 +130,45 @@ class TableProjection {
         if (round != null)
           for (final seat in round.seats)
             SeatView(seat.seatId, List.unmodifiable([
-              for (final hand in seat.hands)
-                HandView(hand.id,
-                    List.unmodifiable(hand.cards.map((c) => CardFace(c.rank, c.suit))),
-                    finished: hand.finished,
-                    surrendered: hand.surrendered,
-                    doubled: hand.doubled),
+              for (var i = 0; i < seat.hands.length; i++)
+                HandView(seat.hands[i].id,
+                    List.unmodifiable(seat.hands[i].cards.map((c) => CardFace(c.rank, c.suit))),
+                    finished: seat.hands[i].finished,
+                    surrendered: seat.hands[i].surrendered,
+                    doubled: seat.hands[i].doubled,
+                    wagerUnits: seat.seatId != viewerId ? null :
+                        (ledger?.escrow[seat.hands[i].id] ??
+                            ((funded?.stakes[viewerId] ?? 0) *
+                                (seat.hands[i].doubled ? 2 : 1))),
+                    settledOutcome: seat.seatId != viewerId || outcomes == null ? null :
+                        _mainOutcome(outcomes[seat.seatId]![i], funded!, seat.seatId, i),
+                    netResultUnits: seat.seatId != viewerId || outcomes == null ? null :
+                        netMainResult(
+                            (funded!.stakes[viewerId] ?? 0) *
+                                (seat.hands[i].doubled ? 2 : 1),
+                            _mainOutcome(outcomes[seat.seatId]![i], funded, seat.seatId, i))),
             ])),
       ]),
       dealerCards: List.unmodifiable(dealer.map((c) => CardFace(c.rank, c.suit))),
-      hiddenDealerCardCount: round == null ? 0 :
-          round.dealerCards.length - dealer.length,
+      hiddenDealerCardCount: hiddenCount,
       activePlayerId: active,
       availableActions: Set.unmodifiable(actions),
       sideBetSettlementPending: funded?.isSideBetSettlementPending ?? false,
       contributionPerMemberUnits: funded?.settlementContributionPerMemberUnits ?? 0,
     );
+  }
+
+  static WagerOutcome _mainOutcome(HandOutcome outcome, dynamic funded,
+      String playerId, int index) {
+    if (index == 0 && funded.insuranceChoices[playerId] == InsuranceChoice.evenMoney) {
+      return WagerOutcome.evenMoney;
+    }
+    return switch (outcome) {
+      HandOutcome.blackjack => WagerOutcome.blackjack,
+      HandOutcome.win => WagerOutcome.win,
+      HandOutcome.loss => WagerOutcome.loss,
+      HandOutcome.push => WagerOutcome.push,
+      HandOutcome.surrender => WagerOutcome.surrender,
+    };
   }
 }
