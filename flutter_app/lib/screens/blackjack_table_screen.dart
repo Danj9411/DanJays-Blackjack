@@ -88,10 +88,21 @@ class BlackjackTableScreen extends StatelessWidget {
                   ],
                   area(
                     'Dealer',
-                    BlackjackCardRow(
-                      cards: snapshot?.dealerCards ?? const <CardFace>[],
-                      hiddenCount: snapshot?.hiddenDealerCardCount ?? 0,
-                      compact: compact,
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        BlackjackCardRow(
+                          cards: snapshot?.dealerCards ?? const <CardFace>[],
+                          hiddenCount: snapshot?.hiddenDealerCardCount ?? 0,
+                          compact: compact,
+                        ),
+                        if (snapshot?.dealerFinalTotal != null) ...[
+                          const SizedBox(height: 6),
+                          Text('Dealer total: ${snapshot!.dealerFinalTotal}${snapshot.dealerFinalSoft ? ' (soft)' : ''}',
+                              key: const ValueKey('dealer-final-total'),
+                              style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+                        ],
+                      ],
                     ),
                   ),
                   SizedBox(height: layout.controlSpacing),
@@ -129,6 +140,12 @@ class BlackjackTableScreen extends StatelessWidget {
                                           style: TextStyle(color: gold)),
                                       const SizedBox(height: 6),
                                       BlackjackCardRow(cards: hands[i].cards, compact: compact),
+                                      if (hands[i].total != null) ...[
+                                        const SizedBox(height: 6),
+                                        Text('Total: ${hands[i].total}${hands[i].isSoft ? ' (soft)' : ''}',
+                                            key: ValueKey('hand-total-${hands[i].handId}'),
+                                            style: TextStyle(color: gold)),
+                                      ],
                                       if (hands[i].settledOutcome != null && hands[i].netResultUnits != null)
                                         HandResultLabel(outcome: hands[i].settledOutcome!, netUnits: hands[i].netResultUnits!)
                                       else if (hands[i].surrendered)
