@@ -35,8 +35,6 @@ class CasinoSeat extends StatelessWidget {
   }
 }
 
-/// An occupied visual position. The occupant widget may represent a human or
-/// an AI; no game logic or player type is hardcoded into the seat layout.
 class SeatAssignment {
   const SeatAssignment({required this.position, required this.occupant})
       : assert(position >= 1 && position <= 7);
@@ -44,9 +42,8 @@ class SeatAssignment {
   final Widget occupant;
 }
 
-/// Seven *visual* positions, not a backend player limit.
-/// Desktop places seats on a shallow arc. Compact screens keep the occupied
-/// seats prominent and collapse empty places into a short, scrollable strip.
+/// Seven visual positions. Desktop seats are anchored to a crescent so a
+/// longer hand never pushes neighboring seats into another row.
 class CrescentSeating extends StatelessWidget {
   const CrescentSeating({super.key, required this.player,
     required this.aiPresent, this.aiActive = false, this.aiCards,
@@ -55,10 +52,7 @@ class CrescentSeating extends StatelessWidget {
   final bool aiPresent;
   final bool aiActive;
   final Widget? aiCards;
-  /// When supplied, positions come from assignments rather than fixed seats.
   final List<SeatAssignment>? assignments;
-  /// Invoked only for an unoccupied position. A null callback leaves seats
-  /// informational, so existing game screens are unchanged.
   final ValueChanged<int>? onEmptySeatTap;
 
   @override
@@ -120,15 +114,34 @@ class CrescentSeating extends StatelessWidget {
             ],
           ]);
       }
-      return Wrap(key: const ValueKey('casino-seats'),
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.start,
-        spacing: 5, runSpacing: 8,
-        children: [for (var i = 0; i < seats.length; i++)
-          Padding(
-            padding: EdgeInsets.only(top: (3 - (i - 3).abs()) * 12.0),
-            child: seats[i],
-          )],
+
+      // Fixed normalized anchors around a seven-seat crescent.
+      // Each seat is scaled into its own slot, never allowed to reflow others.
+      const horizontal = <double>[0.0, 0.12, 0.25, 0.50, 0.75, 0.88, 1.0];
+      const vertical = <double>[0.0, 0.20, 0.43, 0.57, 0.43, 0.20, 0.0];
+      const seatWidth = 180.0;
+      const seatHeight = 180.0;
+      const stageHeight = 500.0;
+      final travelWidth = availableWidth > seatWidth ? availableWidth - seatWidth : 0.0;
+      return SizedBox(
+        key: const ValueKey('casino-seats'),
+        height: stageHeight,
+        width: availableWidth,
+        child: Stack(clipBehavior: Clip.none, children: [
+          for (var i = 0; i < seats.length; i++)
+            Positioned(
+              key: ValueKey('crescent-position-${i + 1}'),
+              left: travelWidth * horizontal[i],
+              top: (stageHeight - seatHeight) * vertical[i],
+              width: seatWidth,
+              height: seatHeight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.topCenter,
+                child: seats[i],
+              ),
+            ),
+        ]),
       );
     });
   }
