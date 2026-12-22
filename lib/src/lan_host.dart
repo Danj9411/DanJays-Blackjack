@@ -12,12 +12,13 @@ class LanHost {
   final TableView Function(String playerId)? tableForPlayer;
   final int Function()? currentRevision;
   final Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitAction;
+  final Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitSessionCommand;
   final Set<Socket> _clients = {};
   final Map<Socket, String> _seats = {};
   bool _closed = false;
 
   LanHost._(this._server, this.invites, this.tableForPlayer,
-      this.currentRevision, this.submitAction) {
+      this.currentRevision, this.submitAction, this.submitSessionCommand) {
     _server.listen(_accept);
   }
 
@@ -33,11 +34,14 @@ class LanHost {
     TableView Function(String playerId)? tableForPlayer,
     int Function()? currentRevision,
     Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitAction,
+    Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitSessionCommand,
   }) async {
-    if (port < 0 || port > 65535) throw ArgumentError.value(port, 'port');
+    if (port < 0 || port > 65535) {
+      throw ArgumentError.value(port, 'port');
+    }
     final server = await ServerSocket.bind(address ?? InternetAddress.loopbackIPv4, port);
     return LanHost._(server, invites ?? LanInvites(), tableForPlayer,
-        currentRevision, submitAction);
+        currentRevision, submitAction, submitSessionCommand);
   }
 
   void _accept(Socket socket) {
@@ -101,6 +105,21 @@ class LanHost {
               reply = {'type': 'error', 'message': 'Actions unavailable'};
             } else {
               reply = submitAction!(playerId, request);
+            }
+          } else if (request['type'] == 'session_command' &&
+              (request.length == 4 || request.length == 5) &&
+              request['commandId'] is String &&
+              request['expectedRevision'] is int && request['kind'] is String &&
+              (request.length == 4 ||
+                  (request.containsKey('units') && request['units'] is int) ||
+                  (request.containsKey('choice') && request['choice'] is String))) {
+            final playerId = _seats[socket];
+            if (playerId == null) {
+              reply = {'type': 'error', 'message': 'Join required'};
+            } else if (submitSessionCommand == null) {
+              reply = {'type': 'error', 'message': 'Commands unavailable'};
+            } else {
+              reply = submitSessionCommand!(playerId, request);
             }
           } else {
             reply = {'type': 'error', 'message': 'Unsupported request'};

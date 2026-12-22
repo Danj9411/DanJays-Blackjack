@@ -3,6 +3,7 @@ import 'dart:io';
 import 'blackjack_session.dart';
 import 'host_command_gateway.dart';
 import 'host_session_commands.dart';
+import 'insurance_settlement.dart';
 import 'lan_host.dart';
 import 'lan_invites.dart';
 import 'rules.dart';
@@ -42,6 +43,50 @@ class LanSessionHost {
         );
         return {
           'type': 'action_accepted',
+          'commandId': receipt.commandId,
+          'revision': receipt.revision,
+        };
+      },
+      submitSessionCommand: (playerId, request) {
+        final kindName = request['kind'] as String;
+        const permitted = {
+          SessionCommandKind.submitBet, SessionCommandKind.withdrawBet,
+          SessionCommandKind.submitSideBet, SessionCommandKind.withdrawSideBet,
+          SessionCommandKind.ready, SessionCommandKind.unready,
+          SessionCommandKind.insurance,
+        };
+        final matches = permitted.where((kind) => kind.name == kindName);
+        if (matches.length != 1) throw ArgumentError('Unsupported command');
+        final kind = matches.single;
+        final hasUnits = request.containsKey('units');
+        final hasChoice = request.containsKey('choice');
+        final needsUnits = kind == SessionCommandKind.submitBet ||
+            kind == SessionCommandKind.submitSideBet;
+        final needsChoice = kind == SessionCommandKind.insurance;
+        if (hasUnits != needsUnits || hasChoice != needsChoice ||
+            (needsUnits && (request['units'] is! int || (request['units'] as int) <= 0)) ||
+            (needsChoice && request['choice'] is! String)) {
+          throw ArgumentError('Invalid command payload');
+        }
+        InsuranceChoice? insurance;
+        if (needsChoice) {
+          final choices = InsuranceChoice.values.where(
+              (choice) => choice.name == request['choice']);
+          if (choices.length != 1) throw ArgumentError('Invalid insurance choice');
+          insurance = choices.single;
+        }
+        final receipt = coordinator.submit(
+          HostSeatBinding(playerId),
+          SessionCommandRequest(
+            commandId: request['commandId'] as String,
+            expectedRevision: request['expectedRevision'] as int,
+            kind: kind,
+            units: needsUnits ? request['units'] as int : null,
+            insurance: insurance,
+          ),
+        );
+        return {
+          'type': 'command_accepted',
           'commandId': receipt.commandId,
           'revision': receipt.revision,
         };
