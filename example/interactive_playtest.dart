@@ -78,7 +78,7 @@ void main() {
           if (main == 'quit') return;
           final mainUnits = parseUnits(main);
           if (mainUnits == null) {
-            print('Enter a positive amount in $0.25 increments.');
+            print('Enter a positive amount in \$0.25 increments.');
             continue;
           }
           session.submitBet('you', mainUnits);
