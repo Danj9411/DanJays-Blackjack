@@ -7,15 +7,14 @@ import '../local/local_game_session.dart';
 import '../theme/casino_theme.dart';
 import '../widgets/blackjack_action_button.dart';
 import '../widgets/chip_bet_selector.dart';
+import '../widgets/table_control_dock.dart';
 import 'blackjack_table_screen.dart';
 
 /// Owns a local game for the duration of this route. Unsettled rounds cannot
 /// be discarded using Back; the backend must settle them first.
 class LocalGameScreen extends StatefulWidget {
   const LocalGameScreen({super.key, required this.game});
-
   final LocalGameSession game;
-
   @override
   State<LocalGameScreen> createState() => _LocalGameScreenState();
 }
@@ -64,7 +63,6 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     );
     if (!mounted || widget.game.playerView.phase != SessionPhase.betting) return;
     if (choice == 'move') {
-      // An occupied bot position cannot be selected for a human move.
       if (widget.game.aiSeatPositions.containsValue(position)) return;
       setState(() => _localSeatPosition = position);
     } else if (choice == 'add-ai') {
@@ -137,33 +135,30 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     final view = game.playerView;
     final gold = CasinoPalette.classicGreen.accent;
     final controls = <Widget>[];
+    Widget? chips;
 
     if (view.phase == SessionPhase.betting) {
-      controls.add(Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
+      chips = Column(mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Current Bet: ${BlackjackTableScreen.money(_betUnits)}',
-              key: const ValueKey('current-bet'),
-              style: TextStyle(color: gold, fontSize: 20, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 10),
+            key: const ValueKey('current-bet'),
+            style: TextStyle(color: gold, fontSize: 20, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
           ChipBetSelector(
             smallestChipUnits: game.smallestChipUnits,
             onChipSelected: _addChip,
             onClear: () => _setBet(0),
             onRepeat: _previousBetUnits == null ? null : _repeatBet,
           ),
-          const SizedBox(height: 10),
-          FilledButton(
-            onPressed: _placeBet,
-            style: FilledButton.styleFrom(
-              backgroundColor: gold,
-              foregroundColor: const Color(0xFF123526),
-              minimumSize: const Size(180, 44),
-            ),
-            child: const Text('Place Bet & Deal'),
-          ),
-        ],
+        ]);
+      controls.add(FilledButton(
+        onPressed: _placeBet,
+        style: FilledButton.styleFrom(
+          backgroundColor: gold,
+          foregroundColor: const Color(0xFF123526),
+          minimumSize: const Size(180, 44),
+        ),
+        child: const Text('Place Bet & Deal'),
       ));
     } else if (game.awaitingHumanInsurance) {
       controls.addAll([
@@ -224,20 +219,13 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
         localSeatPosition: _localSeatPosition,
         participantPositions: game.aiSeatPositions,
         onEmptySeatTap: view.phase == SessionPhase.betting ? _selectEmptySeat : null,
-        controls: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 10,
-              runSpacing: 8,
-              children: controls,
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 8),
-              Text(_error!, style: const TextStyle(color: Color(0xFFFFB4AB))),
-            ],
-          ],
+        controls: TableControlDock(
+          chips: chips,
+          actions: Wrap(alignment: WrapAlignment.end,
+            spacing: 10, runSpacing: 8, children: controls),
+          error: _error == null ? null : Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_error!, style: const TextStyle(color: Color(0xFFFFB4AB)))),
         ),
       ),
     );
