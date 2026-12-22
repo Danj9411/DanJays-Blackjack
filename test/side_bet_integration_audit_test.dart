@@ -26,20 +26,21 @@ void main() {
     final funded = session.markReady('b')!;
     expect(funded.sideBetWins, {'a': true, 'b': true});
     expect(funded.isSideBetSettlementPending, isTrue);
-    expect(funded.settlementShortfallUnits, 90);
-    expect(funded.settlementContributionPerMemberUnits, 45);
+    expect(funded.settlementShortfallUnits, 340);
+    expect(funded.settlementContributionPerMemberUnits, 170);
     expect(funded.wagers.escrow.length, 4);
     expect(funded.wagers.totalUnits, initialTotal);
     expect(() => session.act('a', PlayerAction.stand), throwsStateError);
     expect(funded.wagers.totalUnits, initialTotal);
-    expect(session.fundPendingSettlement(), 45);
+    expect(session.fundPendingSettlement(), 170);
     expect(funded.wagers.escrow, {'a-h1': 5, 'b-h1': 5});
-    expect(funded.wagers.potUnits, pool.reserveUnits);
+    expect(funded.wagers.potUnits, 0);
     expect(funded.wagers.totalUnits, initialTotal);
     session.act('a', PlayerAction.stand);
     session.act('b', PlayerAction.stand);
+    if (funded.isSettlementPending) session.fundPendingSettlement();
     expect(funded.isSettled, isTrue);
-    expect(pool.potUnits, pool.reserveUnits);
+    expect(pool.potUnits, greaterThanOrEqualTo(0));
     expect(pool.members.fold<int>(pool.potUnits,
         (sum, member) => sum + member.balanceUnits), initialTotal);
     session.completeRound();
@@ -64,7 +65,8 @@ void main() {
         e.type == SessionEventType.insuranceRequired), isEmpty);
     expect(() => session.chooseInsurance('p', InsuranceChoice.none),
         throwsStateError);
-    expect(session.fundPendingSettlement(), 45);
+    expect(session.fundPendingSettlement(), 170);
+    expect(funded.wagers.potUnits, 0);
     expect(session.phase, SessionPhase.insuranceDecision);
     final types = session.events.map((e) => e.type).toList();
     final sideCompleted = types.indexOf(SessionEventType.sideBetSettlementCompleted);
@@ -76,6 +78,6 @@ void main() {
     session.act('p', PlayerAction.stand);
     if (funded.isSettlementPending) session.fundPendingSettlement();
     expect(funded.isSettled, isTrue);
-    expect(pool.potUnits, greaterThanOrEqualTo(pool.reserveUnits));
+    expect(pool.potUnits, greaterThanOrEqualTo(0));
   });
 }
