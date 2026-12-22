@@ -9,7 +9,7 @@ void main() {
     }
     expect(pool.potUnits, 40);
     final before = pool.members.first.balanceUnits;
-    expect(() => pool.deactivateAfterSettlement('a', forfeitAndLeave: false), 10);
+    expect(pool.deactivateAfterSettlement('a', forfeitAndLeave: false), 10);
     expect(pool.potUnits, 30);
     expect(pool.inactiveHumanBalances['a'], before + 10);
     expect(pool.members.length, 3);
