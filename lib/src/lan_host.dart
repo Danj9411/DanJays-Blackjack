@@ -37,7 +37,9 @@ class LanHost {
       return;
     }
     _clients.add(socket);
-    socket.transform(utf8.decoder).transform(const LineSplitter()).listen(
+    // Socket streams Uint8List; Utf8Decoder expects Stream<List<int>>.
+    socket.cast<List<int>>().transform(utf8.decoder)
+        .transform(const LineSplitter()).listen(
       (line) {
         if (line.length > 4096) {
           socket.destroy();

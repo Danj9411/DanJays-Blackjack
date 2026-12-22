@@ -11,9 +11,9 @@ void main() {
       final first = await Socket.connect(InternetAddress.loopbackIPv4, host.port);
       final second = await Socket.connect(InternetAddress.loopbackIPv4, host.port);
       try {
-        final firstReply = first.transform(utf8.decoder)
+        final firstReply = first.cast<List<int>>().transform(utf8.decoder)
             .transform(const LineSplitter()).first;
-        final secondReply = second.transform(utf8.decoder)
+        final secondReply = second.cast<List<int>>().transform(utf8.decoder)
             .transform(const LineSplitter()).first;
         first.write('{"type":"ping"}\n');
         second.write('{"type":"ping"}\n');
@@ -33,7 +33,7 @@ void main() {
     try {
       final socket = await Socket.connect(InternetAddress.loopbackIPv4, host.port);
       try {
-        final response = socket.transform(utf8.decoder)
+        final response = socket.cast<List<int>>().transform(utf8.decoder)
             .transform(const LineSplitter()).first;
         socket.write('{"type":"hit","playerId":"other"}\n');
         expect(jsonDecode(await response),
