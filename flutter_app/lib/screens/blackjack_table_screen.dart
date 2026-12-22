@@ -7,9 +7,8 @@ import '../widgets/casino_seating.dart';
 import '../widgets/dealer_felt_area.dart';
 import '../widgets/hand_result_label.dart';
 import '../widgets/participant_hand_display.dart';
-import '../widgets/table_scene_controls.dart';
+import '../widgets/table_corner_stage.dart';
 
-/// Uses only the player-specific public projection, never the mutable engine.
 class BlackjackTableScreen extends StatelessWidget {
   const BlackjackTableScreen({super.key, this.view, this.viewerId, this.controls,
     this.activeHandId, this.minimumBetUnits, this.maximumBetUnits,
@@ -133,8 +132,6 @@ class BlackjackTableScreen extends StatelessWidget {
               : 'Your Bankroll: ${money(snapshot.viewerBalanceUnits)}',
             key: const ValueKey('player-bankroll'),
             style: TextStyle(color: gold, fontWeight: FontWeight.bold))))]),
-      // Seats and controls are in the same scrollable table coordinate space.
-      // Tall windows add space BELOW them, never between them.
       body: SafeArea(child: SingleChildScrollView(
         key: const ValueKey('table-scroll-region'),
         padding: EdgeInsets.all(layout.contentPadding),
@@ -158,14 +155,11 @@ class BlackjackTableScreen extends StatelessWidget {
               finalTotal: snapshot?.dealerFinalTotal,
               finalSoft: snapshot?.dealerFinalSoft ?? false),
             SizedBox(height: layout.controlSpacing),
-            CrescentSeating(player: localSeat, aiPresent: otherIds.isNotEmpty,
-              assignments: assignments, onEmptySeatTap: onEmptySeatTap),
-            if (controls != null) ...[
-              const SizedBox(height: 8),
-              Padding(key: const ValueKey('protected-control-region'),
-                padding: const EdgeInsets.only(bottom: 8),
-                child: TableSceneControls(controls: controls!)),
-            ],
+            TableCornerStage(
+              seating: CrescentSeating(player: localSeat,
+                aiPresent: otherIds.isNotEmpty, assignments: assignments,
+                onEmptySeatTap: onEmptySeatTap),
+              controls: controls),
           ]),
         )),
       )),

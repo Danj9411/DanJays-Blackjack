@@ -2,11 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import '../local/chip_bet_model.dart';
 import '../theme/casino_theme.dart';
 
-/// Casino chips; squareLayout keeps them inside the lower-left table corner.
 class ChipBetSelector extends StatelessWidget {
   const ChipBetSelector({super.key, required this.smallestChipUnits,
     required this.onChipSelected, required this.onClear, this.onRepeat,
-    this.squareLayout = false});
+    this.squareLayout = true});
   final int smallestChipUnits;
   final ValueChanged<int> onChipSelected;
   final VoidCallback onClear;
@@ -17,15 +16,14 @@ class ChipBetSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gold = CasinoPalette.classicGreen.accent;
-    final denominations = ChipBetModel.denominations(smallestChipUnits);
     return Column(mainAxisSize: MainAxisSize.min, children: [
       Text('Add chips', style: TextStyle(color: gold)),
-      const SizedBox(height: 6),
+      const SizedBox(height: 4),
       SizedBox(width: squareLayout ? 144 : null,
         child: Wrap(alignment: WrapAlignment.center,
           spacing: squareLayout ? 4 : 10,
           runSpacing: squareLayout ? 4 : 10,
-          children: [for (final units in denominations)
+          children: [for (final units in ChipBetModel.denominations(smallestChipUnits))
             OutlinedButton(
               key: ValueKey('chip-$units'),
               onPressed: () => onChipSelected(units),
@@ -40,7 +38,7 @@ class ChipBetSelector extends StatelessWidget {
                 style: TextStyle(fontSize: squareLayout ? 11 : null)),
             ),
           ])),
-      const SizedBox(height: 6),
+      const SizedBox(height: 4),
       Wrap(alignment: WrapAlignment.center, spacing: squareLayout ? 2 : 10,
         children: [
           TextButton(onPressed: onClear,
