@@ -32,8 +32,14 @@ void main() {
     expect(ledger.escrow, isEmpty);
     expect(ledger.totalUnits, before);
     expect(ledger.balances['p3'], 0);
+    // The first settlement consumed the escrow. A replay is rejected as an
+    // invalid settlement state, without charging or paying anyone again.
+    final settledBalances = Map<String, int>.of(ledger.balances);
     expect(() => ledger.settleWithPlannedFunding(results, plan.contributions),
-        throwsArgumentError);
+        throwsA(isA<StateError>()));
+    expect(ledger.balances, settledBalances);
+    expect(ledger.potUnits, 0);
+    expect(ledger.totalUnits, before);
   });
 
   test('insufficient planned funding rolls back all balances and escrow', () {
