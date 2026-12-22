@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../layout/table_layout.dart';
 import '../theme/casino_theme.dart';
 import '../widgets/blackjack_card_row.dart';
+import '../widgets/hand_result_label.dart';
 import '../widgets/table_status_panel.dart';
 
 /// Displays a player-specific backend projection, never the mutable engine.
@@ -124,16 +125,16 @@ class BlackjackTableScreen extends StatelessWidget {
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Text('Hand ${i + 1}${activeHandId == hands[i].handId ? ' - YOUR TURN' : ''}',
+                                      Text('Hand ${i + 1}${hands[i].wagerUnits == null ? '' : ' ${money(hands[i].wagerUnits!)}'}${activeHandId == hands[i].handId ? ' - YOUR TURN' : ''}',
                                           style: TextStyle(color: gold)),
                                       const SizedBox(height: 6),
                                       BlackjackCardRow(cards: hands[i].cards, compact: compact),
-                                      if (hands[i].surrendered)
+                                      if (hands[i].settledOutcome != null && hands[i].netResultUnits != null)
+                                        HandResultLabel(outcome: hands[i].settledOutcome!, netUnits: hands[i].netResultUnits!)
+                                      else if (hands[i].surrendered)
                                         const Text('Surrendered')
                                       else if (hands[i].doubled)
-                                        const Text('Doubled down')
-                                      else if (hands[i].finished)
-                                        const Text('Hand complete'),
+                                        const Text('Doubled down'),
                                     ],
                                   ),
                                 ),
