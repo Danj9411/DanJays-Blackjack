@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'lan_bounded_lines.dart';
 import 'lan_invites.dart';
 import 'lan_table_snapshot.dart';
 import 'table_projection.dart';
@@ -63,13 +64,8 @@ class LanHost {
       return;
     }
     _clients.add(socket);
-    socket.cast<List<int>>().transform(utf8.decoder)
-        .transform(const LineSplitter()).listen(
+    lanBoundedLines(socket).listen(
       (line) {
-        if (line.length > 4096) {
-          socket.destroy();
-          return;
-        }
         Map<String, dynamic> reply;
         try {
           final request = jsonDecode(line);
