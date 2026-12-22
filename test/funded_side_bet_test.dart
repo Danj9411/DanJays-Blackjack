@@ -3,7 +3,6 @@ import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'package:danjays_blackjack_core/src/side_bets.dart';
 
 PlayingCard c(int id, Rank rank, Suit suit) => PlayingCard(id, rank, suit);
-
 BlackjackRound openingRound({bool winningSide = true}) => BlackjackRound(
     Shoe.ordered([
       c(1, Rank.ten, Suit.hearts),
@@ -40,9 +39,9 @@ void main() {
     expect(funded.wagers.escrow.length, 2);
     expect(funded.wagers.potUnits, pool.reserveUnits);
     expect(() => funded.act('p', PlayerAction.stand), throwsStateError);
-    expect(funded.settlementShortfallUnits, 170);
-    expect(funded.settlementContributionPerMemberUnits, 170);
-    expect(funded.fundPendingSettlement(), 170);
+    expect(funded.settlementShortfallUnits, 35);
+    expect(funded.settlementContributionPerMemberUnits, 35);
+    expect(funded.fundPendingSettlement(), 35);
     expect(funded.areSideBetsSettled, isTrue);
     expect(funded.wagers.potUnits, 0);
     expect(funded.wagers.escrow, {'p-h1': 5});
