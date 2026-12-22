@@ -8,7 +8,7 @@ void main() {
   setUp(() => LocalTablePreferences.current = const LocalTableSettings());
   tearDown(() => LocalTablePreferences.current = const LocalTableSettings());
 
-  test('invalid chip multiples and inverted limits are rejected', () {
+  test('invalid chip multiples, inverted limits and impossible buy-ins are rejected', () {
     expect(() => const LocalTableSettings(
       minimumBetUnits: 5, smallestChipUnits: 4).validate(), throwsArgumentError);
     expect(() => const LocalTableSettings(
@@ -16,6 +16,8 @@ void main() {
     expect(() => const LocalTableSettings(
       minimumBetUnits: 4, maximumBetUnits: 5, smallestChipUnits: 2).validate(),
       throwsArgumentError);
+    expect(() => const LocalTableSettings(
+      minimumBetUnits: 2000).validate(), throwsArgumentError);
   });
 
   test('configured rules apply to a new game and limit wagers', () {
@@ -43,8 +45,8 @@ void main() {
   testWidgets('settings screen saves rules for the next local game', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: LocalTableSettingsScreen()));
     expect(find.text('Local Table Settings'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextField, 'Minimum bet (dollars)'), '2.00');
-    await tester.enterText(find.widgetWithText(TextField, 'Maximum bet (dollars)'), '10.00');
+    await tester.enterText(find.byType(TextField).at(0), '2.00');
+    await tester.enterText(find.byType(TextField).at(1), '10.00');
     await tester.ensureVisible(find.text('Save Settings'));
     await tester.tap(find.text('Save Settings'));
     await tester.pump();

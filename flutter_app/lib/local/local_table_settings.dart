@@ -25,6 +25,11 @@ class LocalTableSettings {
                 maximumBetUnits! % smallestChipUnits != 0))) {
       throw ArgumentError('Bet limits must be positive chip multiples; maximum must be at least minimum.');
     }
+    // Local games currently give each participant 4000 quarter-units.
+    // Their first buy-in is twice the minimum, leaving room for a wager.
+    if (minimumBetUnits > 1333) {
+      throw ArgumentError('Minimum bet is too large for the local starting bankroll.');
+    }
     RulesConfig(decks: decks, dealerHitsSoft17: dealerHitsSoft17).validate();
   }
 }
