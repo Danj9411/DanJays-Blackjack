@@ -13,6 +13,7 @@ class LanHost {
   final int Function()? currentRevision;
   final Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitAction;
   final Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitSessionCommand;
+  final Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitSettlementApproval;
   final void Function()? afterAcceptedCommand;
   final bool Function(String playerId)? admitPlayer;
   final void Function(String playerId)? playerDisconnected;
@@ -22,7 +23,8 @@ class LanHost {
 
   LanHost._(this._server, this.invites, this.tableForPlayer,
       this.currentRevision, this.submitAction, this.submitSessionCommand,
-      this.afterAcceptedCommand, this.admitPlayer, this.playerDisconnected) {
+      this.submitSettlementApproval, this.afterAcceptedCommand,
+      this.admitPlayer, this.playerDisconnected) {
     _server.listen(_accept);
   }
 
@@ -39,6 +41,7 @@ class LanHost {
     int Function()? currentRevision,
     Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitAction,
     Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitSessionCommand,
+    Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitSettlementApproval,
     void Function()? afterAcceptedCommand,
     bool Function(String playerId)? admitPlayer,
     void Function(String playerId)? playerDisconnected,
@@ -49,7 +52,8 @@ class LanHost {
     final server = await ServerSocket.bind(address ?? InternetAddress.loopbackIPv4, port);
     return LanHost._(server, invites ?? LanInvites(), tableForPlayer,
         currentRevision, submitAction, submitSessionCommand,
-        afterAcceptedCommand, admitPlayer, playerDisconnected);
+        submitSettlementApproval, afterAcceptedCommand,
+        admitPlayer, playerDisconnected);
   }
 
   void _accept(Socket socket) {
@@ -135,6 +139,17 @@ class LanHost {
               if (reply['type'] == 'command_accepted') {
                 afterAcceptedCommand?.call();
               }
+            }
+          } else if (request['type'] == 'settlement_approval' &&
+              request.length == 4 && request['commandId'] is String &&
+              request['expectedRevision'] is int && request['units'] is int) {
+            final playerId = _seats[socket];
+            if (playerId == null) {
+              reply = {'type': 'error', 'message': 'Join required'};
+            } else if (submitSettlementApproval == null) {
+              reply = {'type': 'error', 'message': 'Approvals unavailable'};
+            } else {
+              reply = submitSettlementApproval!(playerId, request);
             }
           } else {
             reply = {'type': 'error', 'message': 'Unsupported request'};
