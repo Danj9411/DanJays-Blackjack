@@ -136,21 +136,18 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     final gold = CasinoPalette.classicGreen.accent;
     final controls = <Widget>[];
     Widget? chips;
+    Widget? betLabel;
 
     if (view.phase == SessionPhase.betting) {
-      chips = Column(mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Current Bet: ${BlackjackTableScreen.money(_betUnits)}',
-            key: const ValueKey('current-bet'),
-            style: TextStyle(color: gold, fontSize: 20, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          ChipBetSelector(
-            smallestChipUnits: game.smallestChipUnits,
-            onChipSelected: _addChip,
-            onClear: () => _setBet(0),
-            onRepeat: _previousBetUnits == null ? null : _repeatBet,
-          ),
-        ]);
+      chips = ChipBetSelector(
+        smallestChipUnits: game.smallestChipUnits,
+        onChipSelected: _addChip,
+        onClear: () => _setBet(0),
+        onRepeat: _previousBetUnits == null ? null : _repeatBet,
+      );
+      betLabel = Text('Current Bet: ${BlackjackTableScreen.money(_betUnits)}',
+        key: const ValueKey('current-bet'),
+        style: TextStyle(color: gold, fontSize: 20, fontWeight: FontWeight.bold));
       controls.add(FilledButton(
         onPressed: _placeBet,
         style: FilledButton.styleFrom(
@@ -221,8 +218,15 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
         onEmptySeatTap: view.phase == SessionPhase.betting ? _selectEmptySeat : null,
         controls: TableControlDock(
           chips: chips,
-          actions: Wrap(alignment: WrapAlignment.end,
-            spacing: 10, runSpacing: 8, children: controls),
+          actions: Column(mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end, children: [
+              if (betLabel != null) ...[
+                betLabel,
+                const SizedBox(height: 10),
+              ],
+              Wrap(alignment: WrapAlignment.end,
+                spacing: 10, runSpacing: 8, children: controls),
+            ]),
           error: _error == null ? null : Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(_error!, style: const TextStyle(color: Color(0xFFFFB4AB)))),
