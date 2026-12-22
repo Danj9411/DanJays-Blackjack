@@ -1,6 +1,6 @@
 # Interactive playtest
 
-This is a separate, local, text-based playable client for the core engine. It does **not** modify the existing console prototype or require Flutter.
+This is a separate local, text-based playable client for the core engine. It does **not** modify the original console prototype or require Flutter.
 
 From the repository root:
 
@@ -10,6 +10,6 @@ dart pub get
 dart run example/interactive_playtest.dart
 ```
 
-Enter dollar wagers in multiples of $0.25. The demo starts with one player, a $1,000 bankroll before the pool buy-in, a $1.25 minimum main/side bet, and a randomized four-deck shoe. Side bets are optional. The client displays your hand, the dealer's visible cards, available actions, pot and reserve, and prompts to fund settlement shortfalls. The original side bet pays 9:1 profit for matching suits, matching ranks, or a three-card straight.
+Choose 0 to 6 AI opponents at launch. The human and each bot start with $1,000 before their proportional shared-pot buy-ins. All use a randomized four-deck shoe and a $1.25 table minimum, with money tracked in $0.25 units. Bots automatically wager, ready, decline insurance, and play their hands. The local host prompts for equal settlement contributions when needed. Each bot has a stable internal ID and a randomly assigned display name from an in-code name list. Their betting multipliers are currently demonstration values (1x, 2x, etc.), configurable via `AiBettingProfile` in code. The name source is replaceable with a file loader in a future phase.
 
-This is an early playtest, not multiplayer, a graphical UI, or a real-money game. It currently cannot add external bankroll during an active round, and it does not offer table configuration. If a settlement contribution is unaffordable, quit and restart the demo. Please report any analyzer/test failures with their exact output.
+This is not network multiplayer, authentication, or a complete basic-strategy implementation. The playtest cannot add external bankroll during an active round. Please report analyzer and test failures with their exact output.
