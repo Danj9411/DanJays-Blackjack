@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../layout/table_layout.dart';
 import '../theme/casino_theme.dart';
 import '../widgets/blackjack_card_row.dart';
+import '../widgets/table_status_panel.dart';
 
 /// Displays a player-specific backend projection, never the mutable engine.
 class BlackjackTableScreen extends StatelessWidget {
@@ -93,6 +94,10 @@ class BlackjackTableScreen extends StatelessWidget {
                     ),
                   ),
                   SizedBox(height: layout.controlSpacing),
+                  if (snapshot != null) ...[
+                    TableStatusPanel(view: snapshot),
+                    SizedBox(height: layout.controlSpacing),
+                  ],
                   area(
                     'Player',
                     hands.isEmpty
@@ -123,6 +128,12 @@ class BlackjackTableScreen extends StatelessWidget {
                                           style: TextStyle(color: gold)),
                                       const SizedBox(height: 6),
                                       BlackjackCardRow(cards: hands[i].cards, compact: compact),
+                                      if (hands[i].surrendered)
+                                        const Text('Surrendered')
+                                      else if (hands[i].doubled)
+                                        const Text('Doubled down')
+                                      else if (hands[i].finished)
+                                        const Text('Hand complete'),
                                     ],
                                   ),
                                 ),
