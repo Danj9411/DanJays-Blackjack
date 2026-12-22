@@ -21,15 +21,19 @@ void main() {
     expect(pool.potUnits, 40);
   });
 
-  test('Forfeit & Leave does not return a pot share', () {
+  test('Forfeit & Leave transfers remaining bankroll to pot exactly once', () {
     final pool = PoolLedger(minimumBetUnits: 5);
     pool.join('a', isHuman: true, balanceUnits: 100);
     pool.join('b', isHuman: true, balanceUnits: 100);
     final before = pool.members.first.balanceUnits;
+    final potBefore = pool.potUnits;
+    final totalBefore = potBefore + pool.members.fold<int>(0, (s, m) => s + m.balanceUnits);
     expect(pool.deactivateAfterSettlement('a', forfeitAndLeave: true), 0);
-    expect(pool.inactiveHumanBalances['a'], before);
-    expect(pool.potUnits, 20);
+    expect(pool.inactiveHumanBalances['a'], 0);
+    expect(pool.potUnits, potBefore + before);
     expect(pool.members.length, 1);
+    expect(pool.potUnits + pool.members.single.balanceUnits, totalBefore);
+    expect(() => pool.deactivateAfterSettlement('a', forfeitAndLeave: true), throwsArgumentError);
   });
 
   test('cannot deactivate or rejoin during outstanding wagers', () {

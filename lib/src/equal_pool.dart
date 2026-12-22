@@ -125,9 +125,9 @@ class PoolLedger {
     return buyIn;
   }
 
-  /// Only call after every wager in the current round has settled.
-  /// Expired disconnects receive their equal pot share; settlement forfeitures
-  /// do not. Neither path silently changes any outstanding escrow.
+  /// Only call after all wagers settle. An expired disconnect gets its pot
+  /// share. Forfeit & Leave instead transfers ALL remaining bankroll to the
+  /// shared pot and returns no share. Both preserve the original identity.
   int deactivateAfterSettlement(String id, {required bool forfeitAndLeave}) {
     _ensureIdle();
     final index = _members.indexWhere((m) => m.id == id);
@@ -135,15 +135,19 @@ class PoolLedger {
       throw ArgumentError.value(id, 'id');
     }
     final member = _members.removeAt(index);
-    final share = forfeitAndLeave ? 0 : _potUnits ~/ ( _members.length + 1);
+    if (forfeitAndLeave) {
+      _potUnits += member.balanceUnits;
+      member.balanceUnits = 0;
+      _inactiveHumans[id] = member;
+      return 0;
+    }
+    final share = _potUnits ~/ (_members.length + 1);
     member.balanceUnits += share;
     _potUnits -= share;
     _inactiveHumans[id] = member;
     return share;
   }
 
-  /// Returning player uses the original identity and saved bankroll.
-  /// Authentication and safe round-boundary admission are host responsibilities.
   int rejoinInactive(String id) {
     _ensureIdle();
     final member = _inactiveHumans[id];
@@ -172,7 +176,7 @@ class PoolLedger {
     return perMember;
   }
 
-  /// Ordinary Color Up: pay the departing member their equal pot share.
+  /// Ordinary Color Up, not settlement forfeiture.
   int leave(String id) {
     _ensureIdle();
     final index = _members.indexWhere((m) => m.id == id);
