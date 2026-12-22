@@ -12,3 +12,4 @@ export 'src/insurance_settlement.dart';
 export 'src/blackjack_session.dart';
 export 'src/session_events.dart';
 export 'src/table_projection.dart';
+export 'src/player_session.dart';
