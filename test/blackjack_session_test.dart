@@ -17,7 +17,9 @@ void main() {
       c(5, Rank.ten), c(6, Rank.nine), c(7, Rank.seven), c(8, Rank.eight),
     ];
     final shoe = Shoe.ordered(cards);
-    final session = BlackjackSession(makePool(), shoe);
+    // Disable boundary reshuffling to preserve deterministic second-round order.
+    final session = BlackjackSession(makePool(), shoe,
+        config: const RulesConfig(reshuffleThresholdPerSeat: 0));
     final first = session.startRound([RoundSeat('p')], {'p': 5});
     expect(first.round.phase, RoundPhase.playerTurns);
     expect(() => session.startRound([RoundSeat('p')], {'p': 5}), throwsStateError);
@@ -27,17 +29,32 @@ void main() {
     session.completeRound();
     expect(session.currentRound, isNull);
     expect(session.completedRounds, 1);
-    // Default threshold is five cards per seat, so four undealt cards
-    // trigger a boundary reshuffle of all eight physical cards.
-    expect(shoe.remaining, 8);
-    expect(shoe.discarded, 0);
+    expect(shoe.remaining, 4);
+    expect(shoe.discarded, 4);
     final second = session.startRound([RoundSeat('p')], {'p': 5});
     expect(second.round.phase, RoundPhase.playerTurns);
     second.act('p', PlayerAction.stand);
     expect(second.isSettled, isTrue);
     session.completeRound();
     expect(session.completedRounds, 2);
+    expect(shoe.remaining, 0);
+    expect(shoe.discarded, 8);
+    expect(shoe.drawMany(8).map((card) => card.id).toSet(),
+        {1, 2, 3, 4, 5, 6, 7, 8});
+  });
+
+  test('boundary reshuffle returns all cards without duplicating identities', () {
+    final shoe = Shoe.ordered([
+      c(1, Rank.ten), c(2, Rank.nine), c(3, Rank.seven), c(4, Rank.eight),
+      c(5, Rank.ten), c(6, Rank.nine), c(7, Rank.seven), c(8, Rank.eight),
+    ]);
+    final session = BlackjackSession(makePool(), shoe);
+    final funded = session.startRound([RoundSeat('p')], {'p': 5});
+    funded.act('p', PlayerAction.stand);
+    session.completeRound();
+    // Four undealt cards are below the default five-per-seat threshold.
     expect(shoe.remaining, 8);
+    expect(shoe.discarded, 0);
     expect(shoe.drawMany(8).map((card) => card.id).toSet(),
         {1, 2, 3, 4, 5, 6, 7, 8});
   });
