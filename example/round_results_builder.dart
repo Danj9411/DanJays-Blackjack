@@ -20,8 +20,11 @@ List<PlayerRoundResults> buildRoundResults(
       final hand = seat.hands[i];
       final stake = funded.stakes[id]! * (hand.doubled ? 2 : 1);
       final evenMoney = funded.insuranceChoices[id] == InsuranceChoice.evenMoney && i == 0;
-      final outcome = evenMoney ? 'EVEN MONEY' : outcomes[id]![i].name.toUpperCase();
-      final returned = evenMoney ? stake * 2 : switch (outcomes[id]![i]) {
+      final handOutcome = outcomes[id]![i];
+      final outcome = evenMoney ? 'EVEN MONEY'
+          : handOutcome == HandOutcome.loss && hand.isBust ? 'LOSS (BUST)'
+          : handOutcome.name.toUpperCase();
+      final returned = evenMoney ? stake * 2 : switch (handOutcome) {
         HandOutcome.blackjack => stake + (stake * 3 ~/ 2),
         HandOutcome.win => stake * 2,
         HandOutcome.push => stake,
@@ -60,9 +63,31 @@ String formatRoundResults(BlackjackSession session, Map<String, String> names,
     Map<String, int> startingBalances, Map<String, int> contributions) {
   final round = session.currentRound!.round;
   final dealer = round.dealerCards;
+  final reports = buildRoundResults(session, names, startingBalances, contributions);
+  final endingPot = session.currentRound!.wagers.potUnits;
+  final wagerNet = reports.fold<int>(0, (sum, r) => sum + r.wagerNetUnits);
+  final totalContributions = reports.fold<int>(0, (sum, r) => sum + r.poolContributionsUnits);
+  // Reconstruct the pot at betting open from settled wagers and funding.
+  final startingPot = endingPot + wagerNet - totalContributions;
+  if (startingPot < 0 || reports.any((r) => r.unexplainedUnits != 0)) {
+    throw StateError('Round results do not reconcile');
+  }
+  String money(int units) => '\$${(units / 4).toStringAsFixed(2)}';
+  final losses = reports.expand((r) => r.lines)
+      .where((line) => line.netUnits < 0)
+      .fold<int>(0, (sum, line) => sum - line.netUnits);
+  final winnings = reports.expand((r) => r.lines)
+      .where((line) => line.netUnits > 0)
+      .fold<int>(0, (sum, line) => sum + line.netUnits);
   final header = 'ROUND ${session.completedRounds + 1} RESULTS\n'
       'DEALER: ${dealer.map((c) => '${c.rank.name} of ${c.suit.name}').join(', ')} '
       '(total ${evaluateHand(dealer).total})\n';
-  return header + buildRoundResults(session, names, startingBalances, contributions)
-      .map((r) => r.format()).join('\n');
+  final potSummary = '\nSHARED POT SUMMARY\n'
+      'Starting pot: ${money(startingPot)}\n'
+      'Player net losses: ${money(losses)}\n'
+      'Player net winnings: ${money(winnings)}\n'
+      'Settlement contributions: ${money(totalContributions)}\n'
+      'Ending pot: ${money(endingPot)}\n'
+      'Required reserve: ${money(session.pool.reserveUnits)}\n';
+  return header + reports.map((r) => r.format()).join('\n') + potSummary;
 }
