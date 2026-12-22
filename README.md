@@ -13,9 +13,9 @@ Pure Dart Blackjack engine and shared-pool economy. **Core gameplay and financia
 - Transactional shoe, dealer draw, round/gameplay and financial ledger rollback. Funded actions and insurance decisions coordinate game and wager rollback; failed funded-round startup releases the betting window.
 - Independent command/state gate and executor scaffolding (not yet a complete network-facing session protocol).
 - **Session lifecycle:** `BlackjackSession` manages one funded round at a time, returns discards and applies boundary reshuffles, and allows subsequent rounds.
-- **Betting and readiness:** `openBetting(playerIds, timeout: ...)`, `submitBet(playerId, units)`, `markReady(playerId)`, `unready(playerId)` and `cancelBetting()`. Bets are proposals until everyone is ready; the final ready action attempts to start a funded round through the existing protected ledger.
+- **Betting and readiness:** `openBetting(playerIds, timeout: ...)`, `submitBet(playerId, units)`, `withdrawBet(playerId)`, `markReady(playerId)`, `unready(playerId)` and `cancelBetting()`. Bets are proposals until everyone is ready; the final ready action attempts to start a funded round through the existing protected ledger. Bets must meet `PoolLedger.minimumBetUnits`, and all ready bets are revalidated at round startup. Withdrawals require unreadying first.
 - **Optional betting deadline:** `expireBetting()` cancels expired windows without charging anyone or auto-readying players. The host must poll it when idle.
-- **Session event journal:** immutable `SessionEvent` records with session-local sequence numbers for committed betting, readiness, round startup, insurance prompts, session-routed actions, settlement and round closure. Read through `events` or `eventsAfter(sequence)`. Use `session.act`, `session.chooseInsurance` and `session.fundPendingSettlement` to capture individual transitions; direct `FundedRound` calls are not automatically journaled (call `observeRoundStatus()` to detect settlement status). Failed commands do not generate acceptance events.
+- **Session event journal:** immutable `SessionEvent` records with session-local sequence numbers for committed betting, withdrawals, readiness, round startup, insurance prompts, session-routed actions, settlement and round closure. Read through `events` or `eventsAfter(sequence)`. Use `session.act`, `session.chooseInsurance` and `session.fundPendingSettlement` to capture individual transitions; direct `FundedRound` calls are not automatically journaled (call `observeRoundStatus()` to detect settlement status). Failed commands do not generate acceptance events.
 - Dart regression tests for gameplay, card identity, economy, settlement, rollback, lifecycle, betting readiness, deadlines and events.
 
 ## Run locally
@@ -42,7 +42,7 @@ The example is an engine demonstration, not a complete console game. The console
 
 ## Next work
 
-1. Readiness/timeout policy refinements, side-bet decision windows and dealer-peek policy.
+1. Side-bet decision windows and dealer-peek policy (side-bet payout rules still require explicit design decisions).
 2. Full session command routing, revision checks, safe per-seat state projections and disconnect/reconnect handling.
 3. AI strategy, multiplayer transport and host management.
 4. Flutter presentation layer after the engine/session boundaries are ready.

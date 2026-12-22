@@ -88,6 +88,9 @@ class BlackjackSession {
     if (_current != null || isBettingOpen) {
       throw StateError('A round or betting window is already active');
     }
+    if (pool.isClosed || pool.isBetting || pool.needsReplenishment) {
+      throw StateError('Pool is not available for a new betting window');
+    }
     if (timeout != null && timeout <= Duration.zero) {
       throw ArgumentError.value(timeout, 'timeout');
     }
@@ -122,27 +125,50 @@ class BlackjackSession {
     return true;
   }
 
+  /// Validate the current member and wager again at readiness time, because
+  /// pool membership or balances may change while proposals are open.
+  void _validateProposedBet(String playerId) {
+    final units = _bets[playerId];
+    final members = pool.members.where((member) => member.id == playerId);
+    if (units == null || units < pool.minimumBetUnits || members.length != 1 ||
+        members.single.balanceUnits < units) {
+      throw StateError('Missing, invalid, or unfunded bet for $playerId');
+    }
+  }
+
   void submitBet(String playerId, int units) {
     _requireBettingPlayer(playerId);
     if (_ready.contains(playerId)) {
       throw StateError('Ready players cannot change their bet');
     }
-    if (units <= 0) throw ArgumentError.value(units, 'units');
-    final member = pool.members.singleWhere((member) => member.id == playerId);
-    if (member.balanceUnits < units) {
-      throw StateError('Insufficient bankroll for bet');
+    if (units < pool.minimumBetUnits) {
+      throw ArgumentError.value(units, 'units', 'Below table minimum');
+    }
+    final members = pool.members.where((member) => member.id == playerId);
+    if (members.length != 1 || members.single.balanceUnits < units) {
+      throw StateError('Player is not seated or cannot afford bet');
     }
     _bets[playerId] = units;
     _record(SessionEventType.betSubmitted, playerId: playerId, amountUnits: units);
+  }
+
+  /// A proposed bet can be withdrawn before readiness, with no funds moved.
+  void withdrawBet(String playerId) {
+    _requireBettingPlayer(playerId);
+    if (_ready.contains(playerId)) {
+      throw StateError('Unready before withdrawing a bet');
+    }
+    if (_bets.remove(playerId) == null) {
+      throw StateError('No submitted bet to withdraw');
+    }
+    _record(SessionEventType.betWithdrawn, playerId: playerId);
   }
 
   /// Last readiness starts the funded round. Failure records no readiness or
   /// round-start events and leaves the betting window open for correction.
   FundedRound? markReady(String playerId) {
     _requireBettingPlayer(playerId);
-    if (!_bets.containsKey(playerId)) {
-      throw StateError('Submit a bet before marking ready');
-    }
+    _validateProposedBet(playerId);
     if (!_ready.add(playerId)) {
       throw StateError('Player is already ready');
     }
@@ -152,6 +178,14 @@ class BlackjackSession {
       return null;
     }
     try {
+      // Recheck every ready player's bet, not only the final participant.
+      // An external pool change must not create a partially funded round.
+      if (pool.isClosed || pool.isBetting || pool.needsReplenishment) {
+        throw StateError('Pool is no longer available for betting');
+      }
+      for (final id in players) {
+        _validateProposedBet(id);
+      }
       final seats = [
         for (final id in players)
           RoundSeat(id, additionalStakeUnits:

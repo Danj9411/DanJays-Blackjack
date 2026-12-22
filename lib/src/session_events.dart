@@ -1,6 +1,6 @@
 /// Trusted, in-memory event history. Not a redacted multiplayer projection.
 enum SessionEventType {
-  bettingOpened, betSubmitted, playerReady, playerUnready,
+  bettingOpened, betSubmitted, betWithdrawn, playerReady, playerUnready,
   bettingCancelled, bettingExpired, roundStarted, insuranceRequired,
   insuranceChosen, playerActionAccepted, settlementPending,
   settlementCompleted, roundClosed,
