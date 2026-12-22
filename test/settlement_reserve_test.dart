@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:danjays_blackjack/src/wager_ledger.dart';
+import 'package:danjays_blackjack_core/src/wager_ledger.dart';
 
 void main() {
   test('settlement requests enough for winnings plus reserve', () {
