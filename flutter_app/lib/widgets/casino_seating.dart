@@ -18,18 +18,20 @@ class CasinoSeat extends StatelessWidget {
     return Container(
       key: ValueKey('seat-$label'),
       width: width,
-      padding: const EdgeInsets.all(6),
+      padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: const Color(0xFF0C3022),
-        border: Border.all(color: gold, width: active ? 3 : 1),
-        borderRadius: BorderRadius.circular(16),
+        color: active ? const Color(0x44143628) : const Color(0x160C3022),
+        border: Border.all(color: active ? gold : const Color(0x3365A387),
+          width: active ? 2 : 1),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(label, textAlign: TextAlign.center,
-          style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+          style: TextStyle(color: gold, fontSize: 12,
+            fontWeight: FontWeight.bold)),
         Text(kind, textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 11)),
-        if (child != null) ...[const SizedBox(height: 6), child!],
+          style: const TextStyle(fontSize: 10)),
+        if (child != null) ...[const SizedBox(height: 4), child!],
       ]),
     );
   }
@@ -42,8 +44,8 @@ class SeatAssignment {
   final Widget occupant;
 }
 
-/// Seven visual positions. Desktop seats are anchored to a crescent so a
-/// longer hand never pushes neighboring seats into another row.
+/// Desktop: fixed crescent. Compact: occupied seats in a single horizontal
+/// lane, with empty seats in a separate lane for touch selection.
 class CrescentSeating extends StatelessWidget {
   const CrescentSeating({super.key, required this.player,
     required this.aiPresent, this.aiActive = false, this.aiCards,
@@ -99,13 +101,18 @@ class CrescentSeating extends StatelessWidget {
         ];
         return Column(key: const ValueKey('casino-seats'),
           mainAxisSize: MainAxisSize.min, children: [
-            Wrap(key: const ValueKey('compact-occupied-seats'),
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.start,
-              spacing: 8, runSpacing: 8, children: occupied),
+            SizedBox(height: 172,
+              child: SingleChildScrollView(scrollDirection: Axis.horizontal,
+                child: Row(key: const ValueKey('compact-occupied-seats'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [for (final seat in occupied)
+                    Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: SizedBox(width: 166, height: 166,
+                        child: FittedBox(fit: BoxFit.scaleDown,
+                          child: seat)))]))),
             if (empties.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              SizedBox(height: 96,
+              const SizedBox(height: 4),
+              SizedBox(height: 82,
                 child: ListView(scrollDirection: Axis.horizontal,
                   shrinkWrap: true,
                   children: [for (final seat in empties)
@@ -115,8 +122,6 @@ class CrescentSeating extends StatelessWidget {
           ]);
       }
 
-      // Fixed normalized anchors around a seven-seat crescent.
-      // Each seat is scaled into its own slot, never allowed to reflow others.
       const horizontal = <double>[0.0, 0.12, 0.25, 0.50, 0.75, 0.88, 1.0];
       const vertical = <double>[0.0, 0.20, 0.43, 0.57, 0.43, 0.20, 0.0];
       const seatWidth = 180.0;
