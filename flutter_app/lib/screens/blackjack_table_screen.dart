@@ -102,7 +102,9 @@ class BlackjackTableScreen extends StatelessWidget {
                           ),
                   ),
                   SizedBox(height: layout.controlSpacing),
-                  const Text('Betting and dealing are coming next.'),
+                  Text(snapshot?.phase == SessionPhase.betting
+                      ? 'Betting open: choose a wager in the next step.'
+                      : 'Betting and dealing are coming next.'),
                 ],
               ),
             ),
