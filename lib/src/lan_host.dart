@@ -80,8 +80,16 @@ class LanHost {
             } else if (tableForPlayer == null) {
               reply = {'type': 'error', 'message': 'Table unavailable'};
             } else {
-              reply = LanTableSnapshot.encode(tableForPlayer!(playerId));
-              if (currentRevision != null) reply['revision'] = currentRevision!();
+              try {
+                reply = LanTableSnapshot.encode(tableForPlayer!(playerId));
+                if (currentRevision != null) {
+                  reply['revision'] = currentRevision!();
+                }
+              } on ArgumentError {
+                reply = {'type': 'error', 'message': 'Table unavailable'};
+              } on StateError {
+                reply = {'type': 'error', 'message': 'Table unavailable'};
+              }
             }
           } else if (request['type'] == 'action' && request.length == 4 &&
               request['commandId'] is String && request['expectedRevision'] is int &&
@@ -118,7 +126,9 @@ class LanHost {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
-    for (final socket in _clients.toList()) socket.destroy();
+    for (final socket in _clients.toList()) {
+      socket.destroy();
+    }
     _clients.clear();
     _seats.clear();
     await _server.close();
