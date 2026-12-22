@@ -94,6 +94,35 @@ class FundedRound {
     return each;
   }
 
+  /// Apply an approved, capacity-aware contribution plan to the currently
+  /// pending settlement phase. The ledger validates the exact shortfall and
+  /// commits contributions with payouts atomically. The host is responsible
+  /// for obtaining approvals and resolving Forfeit & Leave before invoking.
+  /// This does not itself remove players or auto-approve any contribution.
+  void fundPendingSettlementWithPlan(Map<String, int> contributions) {
+    final sides = _pendingSideResults;
+    if (sides != null && !_settled) {
+      wagers.transaction(() => wagers.settleWithPlannedFunding(sides,
+          contributions, reserveUnits: _settlementFloorUnits,
+          allowPartial: true));
+      _pendingSideResults = null;
+      _sideBetsSettled = true;
+      _settleIfFinished();
+      return;
+    }
+    final results = _pendingResults;
+    if (results == null || _settled || round.phase != RoundPhase.finished) {
+      throw StateError('No completed round awaiting settlement');
+    }
+    wagers.transaction(() {
+      wagers.settleWithPlannedFunding(results, contributions,
+          reserveUnits: _settlementFloorUnits);
+      pool.finishBetting(wagers);
+    });
+    _pendingResults = null;
+    _settled = true;
+  }
+
   bool get isInsuranceDecision => round.phase == RoundPhase.insuranceDecision;
   Map<String, InsuranceChoice> get insuranceChoices => Map.unmodifiable(_choices);
   Set<String> get pendingInsurancePlayers => isInsuranceDecision
