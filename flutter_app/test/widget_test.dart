@@ -16,4 +16,16 @@ void main() {
     await tester.pump();
     expect(find.text('Table coming next!'), findsOneWidget);
   });
+
+  testWidgets('welcome screen fits a landscape phone viewport', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(640, 360);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const DanJaysBlackjackApp());
+    expect(find.text("DanJay's Blackjack"), findsOneWidget);
+    expect(find.text('Play Blackjack'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
