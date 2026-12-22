@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
+import 'round_results_builder.dart';
 
 // Standalone local playtest. The original console prototype remains unchanged.
 String money(int units) => '\$${(units / 4).toStringAsFixed(2)}';
@@ -91,6 +92,25 @@ void main() {
   };
   print('Seats: ${ids.map((id) => names[id]).join(', ')}');
 
+  // Capture balances at the opening of each betting window, before escrow.
+  final startingBalances = <String, int>{};
+  final contributions = <String, int>{};
+  var displayedRound = -1;
+  void captureBalances() {
+    startingBalances
+      ..clear()
+      ..addEntries(pool.members.map((m) => MapEntry(m.id, m.balanceUnits)));
+    contributions
+      ..clear()
+      ..addEntries(ids.map((id) => MapEntry(id, 0)));
+  }
+  void recordContribution(int each) {
+    if (each <= 0) return;
+    for (final id in ids) {
+      contributions[id] = (contributions[id] ?? 0) + each;
+    }
+  }
+
   while (true) {
     try {
       if (session.phase == SessionPhase.idle) {
@@ -101,6 +121,7 @@ void main() {
           if (choice == 'fund') print('Each contributed ${money(pool.replenish())}.');
           continue;
         }
+        captureBalances();
         session.openBetting(ids);
       }
 
@@ -130,7 +151,13 @@ void main() {
         }
       }
 
-      show(session, names);
+      if (session.phase == SessionPhase.roundSettled &&
+          displayedRound != session.completedRounds + 1) {
+        print(formatRoundResults(session, names, startingBalances, contributions));
+        displayedRound = session.completedRounds + 1;
+      } else {
+        show(session, names);
+      }
       switch (session.phase) {
         case SessionPhase.betting:
           final main = prompt('Main bet in dollars (e.g. 5)');
@@ -161,7 +188,9 @@ void main() {
           final choice = prompt('Type fund for equal contributions from everyone');
           if (choice == 'quit') return;
           if (choice == 'fund') {
-            print('Each contributed ${money(session.fundPendingSettlement())}.');
+            final each = session.fundPendingSettlement();
+            recordContribution(each);
+            print('Each contributed ${money(each)}.');
           }
         case SessionPhase.insuranceDecision:
           final choice = prompt('Insurance: none / insurance / evenMoney');
