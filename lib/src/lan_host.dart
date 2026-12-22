@@ -185,8 +185,18 @@ class LanHost {
           reply = {'type': 'error', 'message': 'Invalid request'};
         } on StateError {
           reply = {'type': 'error', 'message': 'Action rejected'};
+        } on Object {
+          // A malformed request or unexpected handler failure must not escape
+          // the socket listener or expose internal exception details to clients.
+          reply = {'type': 'error', 'message': 'Request failed'};
         }
-        socket.write('${jsonEncode(reply)}\n');
+        try {
+          socket.write('${jsonEncode(reply)}\n');
+        } on SocketException {
+          socket.destroy();
+        } on StateError {
+          socket.destroy();
+        }
       },
       onError: (Object _) => socket.destroy(),
       onDone: () {
