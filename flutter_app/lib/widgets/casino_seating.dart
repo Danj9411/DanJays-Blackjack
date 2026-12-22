@@ -50,14 +50,16 @@ class SeatAssignment {
 class CrescentSeating extends StatelessWidget {
   const CrescentSeating({super.key, required this.player,
     required this.aiPresent, this.aiActive = false, this.aiCards,
-    this.assignments});
+    this.assignments, this.onEmptySeatTap});
   final Widget player;
   final bool aiPresent;
   final bool aiActive;
   final Widget? aiCards;
   /// When supplied, positions come from assignments rather than fixed seats.
-  /// Existing local-game callers retain their current default arrangement.
   final List<SeatAssignment>? assignments;
+  /// Invoked only for an unoccupied position. A null callback leaves seats
+  /// informational, so existing game screens are unchanged.
+  final ValueChanged<int>? onEmptySeatTap;
 
   @override
   Widget build(BuildContext context) {
@@ -85,8 +87,12 @@ class CrescentSeating extends StatelessWidget {
       }
       final seats = <Widget>[
         for (var position = 1; position <= 7; position++)
-          assigned[position] ?? CasinoSeat(
-            label: 'Seat $position', kind: 'Empty', width: 64),
+          assigned[position] ?? GestureDetector(
+            key: ValueKey('empty-seat-action-$position'),
+            behavior: HitTestBehavior.opaque,
+            onTap: onEmptySeatTap == null ? null : () => onEmptySeatTap!(position),
+            child: CasinoSeat(label: 'Seat $position', kind: 'Empty', width: 64),
+          ),
       ];
       if (compact) {
         final occupied = <Widget>[
