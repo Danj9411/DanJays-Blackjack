@@ -13,12 +13,16 @@ class BlackjackTableScreen extends StatelessWidget {
     this.viewerId,
     this.controls,
     this.activeHandId,
+    this.minimumBetUnits,
+    this.maximumBetUnits,
   }) : assert(view == null || viewerId != null);
 
   final TableView? view;
   final String? viewerId;
   final Widget? controls;
   final String? activeHandId;
+  final int? minimumBetUnits;
+  final int? maximumBetUnits;
 
   static String money(int units) => '\$${(units / 4).toStringAsFixed(2)}';
 
@@ -65,6 +69,21 @@ class BlackjackTableScreen extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (minimumBetUnits != null) ...[
+                    Wrap(
+                      key: const ValueKey('table-limits'),
+                      alignment: WrapAlignment.center,
+                      spacing: 24,
+                      runSpacing: 6,
+                      children: [
+                        Text('TABLE MIN ${money(minimumBetUnits!)}',
+                            style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+                        Text('TABLE MAX ${maximumBetUnits == null ? 'NO LIMIT' : money(maximumBetUnits!)}',
+                            style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                    SizedBox(height: layout.controlSpacing),
+                  ],
                   area(
                     'Dealer',
                     BlackjackCardRow(
@@ -72,20 +91,6 @@ class BlackjackTableScreen extends StatelessWidget {
                       hiddenCount: snapshot?.hiddenDealerCardCount ?? 0,
                       compact: compact,
                     ),
-                  ),
-                  SizedBox(height: layout.controlSpacing),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 24,
-                    runSpacing: 8,
-                    children: [
-                      Text(snapshot == null
-                          ? 'Shared Pot: Not started'
-                          : 'Shared Pot: ${money(snapshot.potUnits)}'),
-                      Text(snapshot == null
-                          ? 'Bankroll: Not started'
-                          : 'Bankroll: ${money(snapshot.viewerBalanceUnits)}'),
-                    ],
                   ),
                   SizedBox(height: layout.controlSpacing),
                   area(
@@ -123,6 +128,14 @@ class BlackjackTableScreen extends StatelessWidget {
                                 ),
                             ],
                           ),
+                  ),
+                  SizedBox(height: layout.controlSpacing),
+                  Text(
+                    snapshot == null
+                        ? 'Your Bankroll: Not started'
+                        : 'Your Bankroll: ${money(snapshot.viewerBalanceUnits)}',
+                    key: const ValueKey('player-bankroll'),
+                    style: TextStyle(color: gold, fontWeight: FontWeight.bold),
                   ),
                   SizedBox(height: layout.controlSpacing),
                   if (controls != null)

@@ -72,11 +72,6 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
 
     if (view.phase == SessionPhase.betting) {
       controls.addAll([
-        Text('Table minimum: ${BlackjackTableScreen.money(game.minimumBetUnits)}'),
-        Text(game.maximumBetUnits == null
-            ? 'Table maximum: Not configured'
-            : 'Table maximum: ${BlackjackTableScreen.money(game.maximumBetUnits!)}'),
-        Text('Maximum affordable wager: ${BlackjackTableScreen.money(game.affordableBetUnits)}'),
         Text('Smallest chip: ${BlackjackTableScreen.money(game.smallestChipUnits)}'),
         SizedBox(
           width: 180,
@@ -161,6 +156,8 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
       child: BlackjackTableScreen(
         view: view,
         viewerId: LocalGameSession.playerId,
+        minimumBetUnits: game.minimumBetUnits,
+        maximumBetUnits: game.maximumBetUnits,
         activeHandId: game.activeHumanHandId,
         controls: Column(
           mainAxisSize: MainAxisSize.min,

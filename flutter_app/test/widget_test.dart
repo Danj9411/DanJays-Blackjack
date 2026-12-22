@@ -27,8 +27,11 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Local Game'));
     await tester.pumpAndSettle();
     expect(find.text('Local Blackjack Table'), findsOneWidget);
-    expect(find.text('Shared Pot: \$5.00'), findsOneWidget);
-    expect(find.text('Bankroll: \$997.50'), findsOneWidget);
+    expect(find.text('TABLE MIN \$1.25'), findsOneWidget);
+    expect(find.text('TABLE MAX NO LIMIT'), findsOneWidget);
+    expect(find.text('Your Bankroll: \$997.50'), findsOneWidget);
+    expect(find.textContaining('Shared Pot:'), findsNothing);
+    expect(find.textContaining('Maximum affordable wager:'), findsNothing);
     expect(find.text('No cards dealt'), findsNWidgets(2));
     expect(find.text('Place Bet & Deal'), findsOneWidget);
   });
