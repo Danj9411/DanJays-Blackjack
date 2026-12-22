@@ -7,7 +7,6 @@ import '../widgets/casino_seating.dart';
 import '../widgets/dealer_felt_area.dart';
 import '../widgets/hand_result_label.dart';
 import '../widgets/participant_hand_display.dart';
-import '../widgets/table_status_panel.dart';
 
 /// Uses only the player-specific public projection, never the mutable engine.
 class BlackjackTableScreen extends StatelessWidget {
@@ -147,10 +146,6 @@ class BlackjackTableScreen extends StatelessWidget {
               finalTotal: snapshot?.dealerFinalTotal,
               finalSoft: snapshot?.dealerFinalSoft ?? false),
             SizedBox(height: layout.controlSpacing),
-            if (snapshot != null) ...[
-              TableStatusPanel(view: snapshot),
-              SizedBox(height: layout.controlSpacing),
-            ],
             CrescentSeating(player: localSeat, aiPresent: otherIds.isNotEmpty,
               assignments: assignments, onEmptySeatTap: onEmptySeatTap),
             SizedBox(height: layout.controlSpacing),
