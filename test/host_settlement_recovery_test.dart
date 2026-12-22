@@ -49,11 +49,14 @@ void main() {
   });
 
   test('expired disconnect auto-authorizes capped contribution', () {
-    final funded = pendingRound(bankroll: 20);
+    // 28 initial - 10 pool buy-in - 10 wager escrow = 8 available.
+    final funded = pendingRound(bankroll: 28);
     final recovery = HostSettlementRecovery(funded);
+    expect(funded.wagers.balances['p'], 8);
     expect(recovery.plan.requiresAddFundsOrForfeitAndLeave, {'p'});
     recovery.expireDisconnectedPlayer('p');
-    expect(recovery.plan.uncoveredUnits, 25);
+    expect(recovery.plan.contributions['p'], 8);
+    expect(recovery.plan.uncoveredUnits, 27);
     expect(recovery.plan.isFundable, isFalse);
     expect(recovery.pendingDepartureIds, {'p'});
     expect(() => recovery.commit(), throwsStateError);
@@ -61,11 +64,12 @@ void main() {
   });
 
   test('Forfeit & Leave is distinct and cannot be approved twice', () {
-    final funded = pendingRound(bankroll: 20);
+    final funded = pendingRound(bankroll: 28);
     final recovery = HostSettlementRecovery(funded);
     recovery.forfeitAndLeave('p');
     expect(recovery.pendingDepartureIds, {'p'});
-    expect(recovery.plan.uncoveredUnits, 25);
+    expect(recovery.plan.contributions['p'], 8);
+    expect(recovery.plan.uncoveredUnits, 27);
     expect(() => recovery.forfeitAndLeave('p'), throwsStateError);
     expect(() => recovery.addFunds('p', 5), throwsStateError);
     expect(() => recovery.approveContribution('p', 10), throwsStateError);
