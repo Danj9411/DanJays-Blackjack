@@ -2,8 +2,10 @@ import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../local/bet_input_validator.dart';
+import '../local/chip_bet_model.dart';
 import '../local/local_game_session.dart';
 import '../widgets/blackjack_action_button.dart';
+import '../widgets/chip_bet_selector.dart';
 import 'blackjack_table_screen.dart';
 
 /// Owns a local game for the duration of this route. Unsettled rounds cannot
@@ -20,6 +22,7 @@ class LocalGameScreen extends StatefulWidget {
 class _LocalGameScreenState extends State<LocalGameScreen> {
   late final TextEditingController _bet;
   String? _error;
+  int? _previousBetUnits;
 
   @override
   void initState() {
@@ -47,6 +50,44 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     }
   }
 
+  void _setBet(int units) {
+    setState(() {
+      _bet.text = (units / 4).toStringAsFixed(2);
+      _error = null;
+    });
+  }
+
+  void _addChip(int chipUnits) {
+    final game = widget.game;
+    final current = BetInputValidator.validate(_bet.text,
+        minimumUnits: 0, maximumUnits: null,
+        affordableUnits: 4000000, smallestChipUnits: 1);
+    if (!current.isValid) {
+      setState(() => _error = 'Clear or correct the bet amount before adding chips.');
+      return;
+    }
+    final next = ChipBetModel.addChip(current.units!, chipUnits,
+        affordableUnits: game.affordableBetUnits,
+        maximumUnits: game.maximumBetUnits);
+    if (next == null) {
+      setState(() => _error = 'That chip would exceed your bankroll or table maximum.');
+      return;
+    }
+    _setBet(next);
+  }
+
+  void _repeatBet() {
+    final previous = _previousBetUnits;
+    if (previous == null) return;
+    final game = widget.game;
+    if (previous > game.affordableBetUnits ||
+        (game.maximumBetUnits != null && previous > game.maximumBetUnits!)) {
+      setState(() => _error = 'Your previous bet is no longer affordable or within table limits.');
+      return;
+    }
+    _setBet(previous);
+  }
+
   void _placeBet() {
     final game = widget.game;
     final result = BetInputValidator.validate(
@@ -60,7 +101,17 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
       setState(() => _error = result.message);
       return;
     }
-    _run(() => game.betAndDeal(result.units!));
+    try {
+      game.betAndDeal(result.units!);
+      setState(() {
+        _previousBetUnits = result.units;
+        _error = null;
+      });
+    } on StateError catch (error) {
+      setState(() => _error = error.message);
+    } on ArgumentError catch (error) {
+      setState(() => _error = error.message.toString());
+    }
   }
 
   @override
@@ -71,7 +122,12 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
 
     if (view.phase == SessionPhase.betting) {
       controls.addAll([
-        Text('Smallest chip: ${BlackjackTableScreen.money(game.smallestChipUnits)}'),
+        ChipBetSelector(
+          smallestChipUnits: game.smallestChipUnits,
+          onChipSelected: _addChip,
+          onClear: () => _setBet(0),
+          onRepeat: _previousBetUnits == null ? null : _repeatBet,
+        ),
         SizedBox(
           width: 180,
           child: TextField(
