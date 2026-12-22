@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('compact cards overlap diagonally without wrapping', (tester) async {
+  testWidgets('seven cards fan up toward dealer with limited horizontal growth', (tester) async {
     final cards = List<CardFace>.filled(7,
       const CardFace(Rank.two, Suit.spades));
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
@@ -12,8 +12,8 @@ void main() {
     ))));
     final fan = find.byKey(const ValueKey('compact-card-fan'));
     expect(fan, findsOneWidget);
-    expect(tester.getSize(fan).height, 98);
-    expect(tester.getSize(fan).width, 308);
+    expect(tester.getSize(fan).height, 200);
+    expect(tester.getSize(fan).width, 164);
     expect(tester.takeException(), isNull);
   });
 }

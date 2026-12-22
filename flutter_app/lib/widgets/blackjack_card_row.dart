@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'blackjack_card_widget.dart';
 
-/// Shows only public card faces, plus opaque backs for hidden cards.
+/// Only public faces are passed here. Dealer hole cards remain opaque backs.
 class BlackjackCardRow extends StatelessWidget {
   const BlackjackCardRow({super.key, required this.cards,
     this.hiddenCount = 0, this.compact = false}) : assert(hiddenCount >= 0);
@@ -18,21 +18,23 @@ class BlackjackCardRow extends StatelessWidget {
     }
     final count = cards.length + hiddenCount;
     if (compact) {
-      // Natural, shallow diagonal overlap. Keep the traditional card face
-      // intact and expose its center rather than moving the rank to a corner.
-      const stepX = 42.0;
-      const stepY = 3.0;
+      // Each successive card moves slightly right and substantially UP
+      // toward the dealer. The first card stays nearest the betting circle.
+      // The fan grows vertically rather than consuming split-hand width.
+      const stepX = 18.0;
+      const stepY = 20.0;
       return SizedBox(
         key: const ValueKey('compact-card-fan'),
         width: 56 + (count - 1) * stepX,
         height: 80 + (count - 1) * stepY,
-        child: Stack(clipBehavior: Clip.none, children: [
+        child: Stack(children: [
           for (var index = 0; index < cards.length; index++)
-            Positioned(left: index * stepX, top: index * stepY,
+            Positioned(left: index * stepX,
+              top: (count - 1 - index) * stepY,
               child: BlackjackCardWidget.face(cards[index], compact: true)),
           for (var index = 0; index < hiddenCount; index++)
             Positioned(left: (cards.length + index) * stepX,
-              top: (cards.length + index) * stepY,
+              top: (hiddenCount - 1 - index) * stepY,
               child: const BlackjackCardWidget.back(compact: true)),
         ]),
       );
