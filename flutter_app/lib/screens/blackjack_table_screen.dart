@@ -5,8 +5,7 @@ import '../layout/table_layout.dart';
 import '../theme/casino_theme.dart';
 import '../widgets/blackjack_card_row.dart';
 
-/// Renders only a player-specific backend projection. Without one, the table
-/// stays empty until a local game session is connected in a later milestone.
+/// Displays a player-specific backend projection, never the mutable engine.
 class BlackjackTableScreen extends StatelessWidget {
   const BlackjackTableScreen({
     super.key,
@@ -16,6 +15,8 @@ class BlackjackTableScreen extends StatelessWidget {
 
   final TableView? view;
   final String? viewerId;
+
+  static String money(int units) => '\$${(units / 4).toStringAsFixed(2)}';
 
   @override
   Widget build(BuildContext context) {
@@ -72,9 +73,13 @@ class BlackjackTableScreen extends StatelessWidget {
                     alignment: WrapAlignment.center,
                     spacing: 24,
                     runSpacing: 8,
-                    children: const [
-                      Text('Shared Pot: Not started'),
-                      Text('Bankroll: Not started'),
+                    children: [
+                      Text(snapshot == null
+                          ? 'Shared Pot: Not started'
+                          : 'Shared Pot: ${money(snapshot.potUnits)}'),
+                      Text(snapshot == null
+                          ? 'Bankroll: Not started'
+                          : 'Bankroll: ${money(snapshot.viewerBalanceUnits)}'),
                     ],
                   ),
                   SizedBox(height: layout.controlSpacing),
@@ -97,7 +102,7 @@ class BlackjackTableScreen extends StatelessWidget {
                           ),
                   ),
                   SizedBox(height: layout.controlSpacing),
-                  const Text('Game setup and dealing are coming next.'),
+                  const Text('Betting and dealing are coming next.'),
                 ],
               ),
             ),
