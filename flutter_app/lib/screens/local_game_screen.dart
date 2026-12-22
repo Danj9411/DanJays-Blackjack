@@ -1,8 +1,8 @@
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../local/bet_input_validator.dart';
 import '../local/local_game_session.dart';
-import '../theme/casino_theme.dart';
 import '../widgets/blackjack_action_button.dart';
 import 'blackjack_table_screen.dart';
 
@@ -36,23 +36,6 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     super.dispose();
   }
 
-  int? _betUnits() {
-    final text = _bet.text.trim();
-    final match = RegExp(r'^(\d+)(?:\.(\d{1,2}))?$').firstMatch(text);
-    if (match == null) return null;
-    final dollars = int.tryParse(match.group(1)!);
-    final cents = int.tryParse((match.group(2) ?? '').padRight(2, '0')) ?? 0;
-    if (dollars == null || dollars > 1000000 || cents % 25 != 0) return null;
-    final units = dollars * 4 + cents ~/ 25;
-    final game = widget.game;
-    return units >= game.minimumBetUnits &&
-            units <= game.affordableBetUnits &&
-            (game.maximumBetUnits == null || units <= game.maximumBetUnits!) &&
-            units % game.smallestChipUnits == 0
-        ? units
-        : null;
-  }
-
   void _run(void Function() operation) {
     try {
       operation();
@@ -62,6 +45,22 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     } on ArgumentError catch (error) {
       setState(() => _error = error.message.toString());
     }
+  }
+
+  void _placeBet() {
+    final game = widget.game;
+    final result = BetInputValidator.validate(
+      _bet.text,
+      minimumUnits: game.minimumBetUnits,
+      maximumUnits: game.maximumBetUnits,
+      affordableUnits: game.affordableBetUnits,
+      smallestChipUnits: game.smallestChipUnits,
+    );
+    if (!result.isValid) {
+      setState(() => _error = result.message);
+      return;
+    }
+    _run(() => game.betAndDeal(result.units!));
   }
 
   @override
@@ -79,17 +78,14 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
             controller: _bet,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(labelText: 'Bet amount'),
+            onSubmitted: (_) => _placeBet(),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
           ),
         ),
         FilledButton(
-          onPressed: () {
-            final units = _betUnits();
-            if (units == null) {
-              setState(() => _error = 'Enter a wager within table limits and bankroll, in smallest-chip increments.');
-              return;
-            }
-            _run(() => game.betAndDeal(units));
-          },
+          onPressed: _placeBet,
           child: const Text('Place Bet & Deal'),
         ),
       ]);
