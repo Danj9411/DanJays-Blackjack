@@ -33,15 +33,24 @@ void main() {
     expect(find.textContaining('Shared Pot:'), findsNothing);
     expect(find.textContaining('Maximum affordable wager:'), findsNothing);
     expect(find.text('No cards dealt'), findsNWidgets(2));
+    expect(find.text('Current Bet: \$0.00'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
     expect(find.text('Place Bet & Deal'), findsOneWidget);
   });
 
-  testWidgets('placing a wager displays real dealt cards', (tester) async {
+  testWidgets('placing a chip wager displays real dealt cards', (tester) async {
     await tester.pumpWidget(const DanJaysBlackjackApp());
     await tester.tap(find.widgetWithText(FilledButton, 'Play Blackjack'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Local Game'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('chip-1')));
+    await tester.tap(find.byKey(const ValueKey('chip-1')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('chip-4')));
+    await tester.tap(find.byKey(const ValueKey('chip-4')));
+    await tester.pump();
+    expect(find.text('Current Bet: \$1.25'), findsOneWidget);
     await tester.ensureVisible(find.text('Place Bet & Deal'));
     await tester.tap(find.text('Place Bet & Deal'));
     await tester.pump();
