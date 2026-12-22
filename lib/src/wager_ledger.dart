@@ -181,6 +181,51 @@ class WagerLedger {
     return each;
   }
 
+  /// Commit an already approved, capacity-aware recovery plan and all payouts
+  /// as one atomic settlement. No partial funding is retained on failure.
+  /// The caller must authenticate approvals and resolve Forfeit & Leave before
+  /// calling. Settlement still uses a zero floor by default.
+  Map<String, int> settleWithPlannedFunding(
+      List<WagerResult> results, Map<String, int> contributions,
+      {int reserveUnits = 0, bool allowPartial = false}) {
+    _checkReserve(reserveUnits);
+    final payouts = _calculatePayouts(results, allowPartial: allowPartial);
+    final netBeforeFunding = _netPot(payouts);
+    final shortfall = netBeforeFunding < reserveUnits
+        ? reserveUnits - netBeforeFunding : 0;
+    var totalFunding = 0;
+    for (final entry in contributions.entries) {
+      if (!_balances.containsKey(entry.key) || entry.value < 0) {
+        throw ArgumentError('Invalid settlement funding participant or amount');
+      }
+      if (_balances[entry.key]! < entry.value) {
+        throw StateError('Settlement funding exceeds available bankroll');
+      }
+      totalFunding += entry.value;
+    }
+    if (totalFunding != shortfall) {
+      throw StateError('Funding must exactly cover the settlement shortfall');
+    }
+    final updated = Map<String, int>.of(_balances);
+    for (final entry in contributions.entries) {
+      updated[entry.key] = updated[entry.key]! - entry.value;
+    }
+    for (final result in results) {
+      updated[result.playerId] = updated[result.playerId]! +
+          payouts[result.handKey]!;
+    }
+    final finalPot = netBeforeFunding + totalFunding;
+    if (finalPot < reserveUnits) throw StateError('Insufficient pool reserve');
+    // All checks and calculations above precede every mutation.
+    _balances..clear()..addAll(updated);
+    _potUnits = finalPot;
+    for (final result in results) {
+      _escrow.remove(result.handKey);
+      _owners.remove(result.handKey);
+    }
+    return Map.unmodifiable(payouts);
+  }
+
   Map<String, int> settleBatch(List<WagerResult> results,
       {int reserveUnits = 0, bool allowPartial = false}) {
     _checkReserve(reserveUnits);
