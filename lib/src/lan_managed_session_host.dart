@@ -9,6 +9,7 @@ import 'lan_host.dart';
 import 'lan_invites.dart';
 import 'lan_reconnect_policy.dart';
 import 'lan_recovery_ticker.dart';
+import 'lan_recovery_view.dart';
 import 'lan_round_recovery.dart';
 import 'lan_session_host.dart';
 import 'lan_settlement_approval_gateway.dart';
@@ -77,6 +78,21 @@ class LanManagedSessionHost {
         commands: sharedCommands,
         reconnectPolicy: policy,
         submitSettlementApproval: (seat, request) {
+          if (request['type'] == 'get_recovery') {
+            final view = LanRecoveryView.forPlayer(recovery, decisions, seat);
+            return {
+              'type': 'recovery_status',
+              'revision': sharedCommands.revision,
+              'pending': view.pending,
+              'contributionUnits': view.contributionUnits,
+              'approvalRequired': view.approvalRequired,
+              'approved': view.approved,
+              'requiresFundingDecision': view.requiresFundingDecision,
+              'requestedDepositUnits': view.requestedDepositUnits,
+              'waitingForOtherPlayers': view.waitingForOtherPlayers,
+              'planFundable': view.planFundable,
+            };
+          }
           if (request['type'] == 'settlement_decision') {
             final revision = decisions.submit(
               seat,
