@@ -1,5 +1,6 @@
 import 'package:danjays_blackjack_app/local/local_game_session.dart';
 import 'package:danjays_blackjack_app/widgets/table_status_panel.dart';
+import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,10 +12,7 @@ void main() {
     expect(find.byKey(const ValueKey('main-wager')), findsNothing);
   });
 
-  test('status labels never imply unverified win or loss', () {
-    expect(TableStatusPanel.phaseLabel(gamePhase()), 'Round settled');
+  test('settled phase does not invent a win or loss', () {
+    expect(TableStatusPanel.phaseLabel(SessionPhase.roundSettled), 'Round settled');
   });
 }
-
-// Keep this test independent of card draws and random dealer outcomes.
-SessionPhase gamePhase() => SessionPhase.roundSettled;

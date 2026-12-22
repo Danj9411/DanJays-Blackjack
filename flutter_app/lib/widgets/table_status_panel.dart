@@ -1,7 +1,6 @@
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../screens/blackjack_table_screen.dart';
 import '../theme/casino_theme.dart';
 
 /// Read-only game status. Never infers wins or payouts from card faces.
@@ -9,6 +8,8 @@ class TableStatusPanel extends StatelessWidget {
   const TableStatusPanel({super.key, required this.view});
 
   final TableView view;
+
+  static String money(int units) => '\$${(units / 4).toStringAsFixed(2)}';
 
   static String phaseLabel(SessionPhase phase) {
     switch (phase) {
@@ -38,10 +39,10 @@ class TableStatusPanel extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
         if (view.viewerMainBetUnits != null)
-          Text('Your main wager: ${BlackjackTableScreen.money(view.viewerMainBetUnits!)}',
+          Text('Your main wager: ${money(view.viewerMainBetUnits!)}',
               key: const ValueKey('main-wager')),
         if (view.viewerSideBetUnits != null && view.viewerSideBetUnits! > 0)
-          Text('Your side wager: ${BlackjackTableScreen.money(view.viewerSideBetUnits!)}'),
+          Text('Your side wager: ${money(view.viewerSideBetUnits!)}'),
       ],
     );
   }
