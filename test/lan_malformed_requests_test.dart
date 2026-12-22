@@ -35,7 +35,9 @@ void main() {
     final invites = LanInvites();
     final host = await LanHost.start(
       invites: invites,
-      submitAction: (_, __) => throw RangeError('internal detail'),
+      // Exception is neither ArgumentError nor StateError, so this tests the
+      // unexpected-failure fallback rather than normal request validation.
+      submitAction: (_, __) => throw Exception('internal detail'),
     );
     final socket = await Socket.connect(host.address, host.port);
     addTearDown(() async {
