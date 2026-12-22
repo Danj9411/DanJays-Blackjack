@@ -10,3 +10,4 @@ export 'src/round_settlement.dart';
 export 'src/funded_round.dart';
 export 'src/insurance_settlement.dart';
 export 'src/blackjack_session.dart';
+export 'src/session_events.dart';

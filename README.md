@@ -13,9 +13,10 @@ Pure Dart Blackjack engine and shared-pool economy. **Core gameplay and financia
 - Transactional shoe, dealer draw, round/gameplay and financial ledger rollback. Funded actions and insurance decisions coordinate game and wager rollback; failed funded-round startup releases the betting window.
 - Independent command/state gate and executor scaffolding (not yet a complete network-facing session protocol).
 - **Session lifecycle:** `BlackjackSession` manages one funded round at a time, returns discards and applies boundary reshuffles, and allows subsequent rounds.
-- **Betting and readiness:** `openBetting(playerIds, timeout: ...)`, `submitBet(playerId, units)`, `markReady(playerId)`, `unready(playerId)` and `cancelBetting()`. Bets are proposals until everyone is ready; the final ready action attempts to start a funded round through the existing protected ledger. If startup fails, the window remains open and the last ready flag is undone.
-- **Optional betting deadline:** `expireBetting()` processes an expired window without charging anyone or auto-readying players. The host must poll it when idle; player bet/ready actions also reject an expired window. `SessionPhase` is a read-only lifecycle projection, not an event journal.
-- Dart regression tests for gameplay, card identity, economy, settlement, rollback, lifecycle, betting readiness and deadlines.
+- **Betting and readiness:** `openBetting(playerIds, timeout: ...)`, `submitBet(playerId, units)`, `markReady(playerId)`, `unready(playerId)` and `cancelBetting()`. Bets are proposals until everyone is ready; the final ready action attempts to start a funded round through the existing protected ledger.
+- **Optional betting deadline:** `expireBetting()` cancels expired windows without charging anyone or auto-readying players. The host must poll it when idle.
+- **Session event journal:** immutable `SessionEvent` records with session-local sequence numbers for committed betting, readiness, round startup, insurance prompts, session-routed actions, settlement and round closure. Read through `events` or `eventsAfter(sequence)`. Use `session.act`, `session.chooseInsurance` and `session.fundPendingSettlement` to capture individual transitions; direct `FundedRound` calls are not automatically journaled (call `observeRoundStatus()` to detect settlement status). Failed commands do not generate acceptance events.
+- Dart regression tests for gameplay, card identity, economy, settlement, rollback, lifecycle, betting readiness, deadlines and events.
 
 ## Run locally
 
@@ -34,13 +35,14 @@ The example is an engine demonstration, not a complete console game. The console
 
 - `BlackjackRound` owns cards, hands, visibility and rules. `RoundSeat.additionalStakeUnits` is an abstract action allowance, not a bankroll.
 - `FundedRound` coordinates rules with `WagerLedger` and `PoolLedger` for real financial decisions.
-- `BlackjackSession` coordinates **between-round lifecycle and pre-round readiness** only. It does not accept unauthenticated remote commands. `completeRound()` is allowed only after a funded round is fully settled, not while settlement contributions remain pending.
-- `submitBet` does not debit funds; `FundedRound.start()` validates and commits initial stakes once all participants are ready. A ready player must unready before changing their proposed bet.
+- `BlackjackSession` coordinates lifecycle and pre-round readiness, with trusted wrappers for actions. `completeRound()` is allowed only after a funded round is fully settled.
+- `submitBet` does not debit funds; `FundedRound.start()` validates and commits initial stakes once all participants are ready.
+- The event journal is **in-memory, unbounded and trusted-only**, not a durable audit log or a network-safe public feed. Events can include player identifiers and bet amounts. Never broadcast it to clients without authorization and redaction.
 - Public `BlackjackRound` objects expose the hole card to trusted engine code. Never send them directly to remote clients; a future projection layer must redact hidden information.
 
 ## Next work
 
-1. Explicit transition events and readiness/timeout policy refinements; side-bet decision windows and dealer-peek policy.
+1. Readiness/timeout policy refinements, side-bet decision windows and dealer-peek policy.
 2. Full session command routing, revision checks, safe per-seat state projections and disconnect/reconnect handling.
 3. AI strategy, multiplayer transport and host management.
 4. Flutter presentation layer after the engine/session boundaries are ready.
