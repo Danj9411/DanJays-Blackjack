@@ -1,6 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/casino_theme.dart';
 
+/// Desktop seats share one card footprint and one betting-circle size.
+/// This is applied inside the scaled crescent, never to compact seats.
+class _UniformSeatGeometry extends InheritedWidget {
+  const _UniformSeatGeometry({required super.child});
+  static bool enabled(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_UniformSeatGeometry>() != null;
+  @override
+  bool updateShouldNotify(_UniformSeatGeometry oldWidget) => false;
+}
+
 class CasinoSeat extends StatelessWidget {
   const CasinoSeat({super.key, required this.label, required this.kind,
     this.child, this.active = false, this.width = 82});
@@ -13,11 +23,19 @@ class CasinoSeat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gold = CasinoPalette.classicGreen.accent;
+    final uniform = _UniformSeatGeometry.enabled(context);
     return SizedBox(
       key: ValueKey('seat-$label'),
-      width: width,
+      width: uniform ? 180 : width,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (child != null) ...[child!, const SizedBox(height: 5)],
+        if (child != null) ...[
+          if (uniform)
+            SizedBox(width: 180,
+              child: FittedBox(fit: BoxFit.scaleDown, child: child!))
+          else
+            child!,
+          const SizedBox(height: 5),
+        ],
         Container(
           key: ValueKey('betting-spot-$label'),
           width: 46, height: 46,
@@ -124,32 +142,34 @@ class CrescentSeating extends StatelessWidget {
 
       const horizontal = <double>[0.0, 0.12, 0.25, 0.50, 0.75, 0.88, 1.0];
       const vertical = <double>[0.0, 0.20, 0.43, 0.57, 0.43, 0.20, 0.0];
-      // Keep the proportions of the crescent while growing the cards and
-      // betting spots on larger monitors. Avoid changing the compact layout.
+      // Scale the entire 900x500 layout as one unit. No seat can grow
+      // independently or stretch its betting circle relative to neighbors.
       final scale = (availableWidth / 900).clamp(1.0, 1.6);
-      final seatWidth = 180.0 * scale;
-      final seatHeight = 180.0 * scale;
-      final stageHeight = 500.0 * scale;
-      final travelWidth = availableWidth > seatWidth ? availableWidth - seatWidth : 0.0;
+      final scaledWidth = 900.0 * scale;
+      final scaledHeight = 500.0 * scale;
       return SizedBox(
         key: const ValueKey('casino-seats'),
-        height: stageHeight,
         width: availableWidth,
-        child: Stack(clipBehavior: Clip.none, children: [
-          for (var i = 0; i < seats.length; i++)
-            Positioned(
-              key: ValueKey('crescent-position-${i + 1}'),
-              left: travelWidth * horizontal[i],
-              top: (stageHeight - seatHeight) * vertical[i],
-              width: seatWidth,
-              height: seatHeight,
-              child: FittedBox(
-                fit: BoxFit.contain,
-                alignment: Alignment.topCenter,
-                child: seats[i],
-              ),
+        height: scaledHeight,
+        child: Center(child: SizedBox(
+          width: scaledWidth,
+          height: scaledHeight,
+          child: FittedBox(fit: BoxFit.fill,
+            child: SizedBox(width: 900, height: 500,
+              child: Stack(children: [
+                for (var i = 0; i < seats.length; i++)
+                  Positioned(
+                    key: ValueKey('crescent-position-${i + 1}'),
+                    left: 720 * horizontal[i],
+                    top: 320 * vertical[i],
+                    width: 180,
+                    height: 180,
+                    child: _UniformSeatGeometry(child: seats[i]),
+                  ),
+              ]),
             ),
-        ]),
+          ),
+        )),
       );
     });
   }
