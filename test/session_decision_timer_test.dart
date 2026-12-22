@@ -27,7 +27,9 @@ void main() {
     expect(timer.deadline, isNull);
     expect(session.currentRound!.wagers.escrow, isEmpty);
     expect(pool.members.first.balanceUnits, 95);
-    expect(pool.potUnits, 15);
+    // One player contributed 10 units at joining; winning 5 units
+    // of profit reduces the pot from 10 to 5, not from 20 to 15.
+    expect(pool.potUnits, 5);
     expect(timer.expire(), isFalse);
   });
 
