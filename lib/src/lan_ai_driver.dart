@@ -3,6 +3,7 @@ import 'blackjack_session.dart';
 import 'host_command_gateway.dart';
 import 'host_session_commands.dart';
 import 'insurance_settlement.dart';
+import 'rules.dart';
 
 /// Runs configured bot seats on the hosting player's machine.
 /// All changes pass through the same revisioned command path as LAN players.
@@ -31,7 +32,7 @@ class LanAiDriver {
   }
 
   void _send(String id, SessionCommandKind kind,
-      {int? units, dynamic action, InsuranceChoice? insurance}) {
+      {int? units, PlayerAction? action, InsuranceChoice? insurance}) {
     commands.submit(HostSeatBinding(id), SessionCommandRequest(
       commandId: 'host-ai-${++_sequence}',
       expectedRevision: commands.revision,
@@ -74,7 +75,6 @@ class LanAiDriver {
         }
       }
     }
-    // Bound work per tick even if a bot repeatedly hits or splits.
     for (var i = 0; i < 32 && session.phase == SessionPhase.playerTurns; i++) {
       final round = session.currentRound!.round;
       final id = round.activeSeat?.seatId;
