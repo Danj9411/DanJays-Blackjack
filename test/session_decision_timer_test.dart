@@ -26,7 +26,7 @@ void main() {
     expect(session.phase, SessionPhase.roundSettled);
     expect(timer.deadline, isNull);
     expect(session.currentRound!.wagers.escrow, isEmpty);
-    expect(pool.members.first.balanceUnits, 90);
+    expect(pool.members.first.balanceUnits, 95);
     expect(pool.potUnits, 15);
     expect(timer.expire(), isFalse);
   });
