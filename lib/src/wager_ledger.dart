@@ -32,9 +32,6 @@ class WagerLedger {
       _balances.values.fold<int>(0, (sum, v) => sum + v) +
       _escrow.values.fold<int>(0, (sum, v) => sum + v);
 
-  /// Execute a synchronous financial operation atomically. If the callback
-  /// throws, restore balances, pot, escrow and wager ownership exactly.
-  /// This protects ledger state only; gameplay coordination is separate.
   T transaction<T>(T Function() operation) {
     final balancesBefore = Map<String, int>.of(_balances);
     final escrowBefore = Map<String, int>.of(_escrow);
@@ -51,8 +48,6 @@ class WagerLedger {
     }
   }
 
-  /// Adds external funds. The coordinator must only allow this while a
-  /// completed round is awaiting mandatory settlement contributions.
   void addFunds(String playerId, int units) {
     if (!_balances.containsKey(playerId)) {
       throw ArgumentError.value(playerId, 'playerId');
@@ -120,15 +115,25 @@ class WagerLedger {
     return net;
   }
 
-  int requiredSettlementTopUpUnits(List<WagerResult> results) {
-    final net = _netPot(_calculatePayouts(results));
-    return net < 0 ? -net : 0;
+  void _checkReserve(int reserveUnits) {
+    if (reserveUnits < 0) {
+      throw ArgumentError.value(reserveUnits, 'reserveUnits');
+    }
   }
 
-  /// Legacy separate funding operation. Prefer settleWithEqualFunding for
-  /// pending settlement so contributions and payouts commit together.
-  int fundSettlementShortfallEqually(List<WagerResult> results) {
-    final shortfall = requiredSettlementTopUpUnits(results);
+  /// Amount needed to cover all net payouts AND leave the requested reserve.
+  /// The reserve defaults to zero for existing callers.
+  int requiredSettlementTopUpUnits(List<WagerResult> results,
+      {int reserveUnits = 0}) {
+    _checkReserve(reserveUnits);
+    final net = _netPot(_calculatePayouts(results));
+    return net < reserveUnits ? reserveUnits - net : 0;
+  }
+
+  int fundSettlementShortfallEqually(List<WagerResult> results,
+      {int reserveUnits = 0}) {
+    final shortfall = requiredSettlementTopUpUnits(results,
+        reserveUnits: reserveUnits);
     if (shortfall == 0) return 0;
     if (_balances.isEmpty) throw StateError('No pool members to fund settlement');
     final each = (shortfall + _balances.length - 1) ~/ _balances.length;
@@ -142,12 +147,18 @@ class WagerLedger {
     return each;
   }
 
-  /// Validate every wager and every contribution, then apply all balance
-  /// changes in one commit. Returns the contribution charged per member.
-  int settleWithEqualFunding(List<WagerResult> results) {
+  /// Contributions and payouts commit together; all members contribute
+  /// equally, including winners. No partial payout is possible.
+  int settleWithEqualFunding(List<WagerResult> results,
+      {int reserveUnits = 0}) {
+    _checkReserve(reserveUnits);
     final payouts = _calculatePayouts(results);
     final netBeforeFunding = _netPot(payouts);
-    final shortfall = netBeforeFunding < 0 ? -netBeforeFunding : 0;
+    final shortfall = netBeforeFunding < reserveUnits
+        ? reserveUnits - netBeforeFunding : 0;
+    if (shortfall > 0 && _balances.isEmpty) {
+      throw StateError('No pool members to fund settlement');
+    }
     final each = shortfall == 0 ? 0 :
         (shortfall + _balances.length - 1) ~/ _balances.length;
     if (_balances.values.any((balance) => balance < each)) {
@@ -162,7 +173,7 @@ class WagerLedger {
           payouts[result.handKey]!;
     }
     final finalPot = netBeforeFunding + each * _balances.length;
-    if (finalPot < 0) throw StateError('Insufficient pool funds for batch');
+    if (finalPot < reserveUnits) throw StateError('Insufficient pool reserve');
     _balances..clear()..addAll(updated);
     _potUnits = finalPot;
     for (final result in results) {
@@ -172,11 +183,14 @@ class WagerLedger {
     return each;
   }
 
-  /// All escrowed hands must be included; validate net funds before mutation.
-  Map<String, int> settleBatch(List<WagerResult> results) {
+  Map<String, int> settleBatch(List<WagerResult> results,
+      {int reserveUnits = 0}) {
+    _checkReserve(reserveUnits);
     final payouts = _calculatePayouts(results);
     final netPot = _netPot(payouts);
-    if (netPot < 0) throw StateError('Insufficient pool funds for batch');
+    if (netPot < reserveUnits) {
+      throw StateError('Insufficient pool funds or reserve for batch');
+    }
     for (final result in results) {
       _balances[result.playerId] = _balances[result.playerId]! +
           payouts[result.handKey]!;

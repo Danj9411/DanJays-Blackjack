@@ -28,7 +28,8 @@ class FundedRound {
   bool get isSettled => _settled;
   bool get isSettlementPending => _pendingResults != null;
   int get settlementShortfallUnits => _pendingResults == null
-      ? 0 : wagers.requiredSettlementTopUpUnits(_pendingResults!);
+      ? 0 : wagers.requiredSettlementTopUpUnits(_pendingResults!,
+          reserveUnits: pool.reserveUnits);
   int get settlementContributionPerMemberUnits {
     final shortfall = settlementShortfallUnits;
     if (shortfall == 0) return 0;
@@ -36,8 +37,6 @@ class FundedRound {
     return (shortfall + count - 1) ~/ count;
   }
 
-  /// Only valid once the dealer has finished and settlement is underfunded.
-  /// Color Up remains blocked because the pool betting window stays open.
   void addFundsForSettlement(String playerId, int units) {
     if (!isSettlementPending || _settled) {
       throw StateError('No settlement awaiting contributions');
@@ -45,14 +44,14 @@ class FundedRound {
     wagers.addFunds(playerId, units);
   }
 
-  /// Validate and commit all equal contributions and all payouts together.
   int fundPendingSettlement() {
     final results = _pendingResults;
     if (results == null || _settled || round.phase != RoundPhase.finished) {
       throw StateError('No completed round awaiting settlement');
     }
     final each = wagers.transaction(() {
-      final contribution = wagers.settleWithEqualFunding(results);
+      final contribution = wagers.settleWithEqualFunding(results,
+          reserveUnits: pool.reserveUnits);
       pool.finishBetting(wagers);
       return contribution;
     });
@@ -173,11 +172,12 @@ class FundedRound {
     final results = _insuranceOffered
         ? InsuranceSettlement.resultsForRound(round, wagers, _choices)
         : RoundSettlement.resultsForRound(round);
-    if (wagers.requiredSettlementTopUpUnits(results) > 0) {
+    if (wagers.requiredSettlementTopUpUnits(results,
+        reserveUnits: pool.reserveUnits) > 0) {
       _pendingResults = results;
       return;
     }
-    wagers.settleBatch(results);
+    wagers.settleBatch(results, reserveUnits: pool.reserveUnits);
     pool.finishBetting(wagers);
     _settled = true;
   }
