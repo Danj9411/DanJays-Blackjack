@@ -13,9 +13,13 @@ void main() {
     addTearDown(bad.destroy);
     final closed = Completer<void>();
     bad.listen((_) {}, onDone: () {
-      if (!closed.isCompleted) closed.complete();
+      if (!closed.isCompleted) {
+        closed.complete();
+      }
     }, onError: (Object _) {
-      if (!closed.isCompleted) closed.complete();
+      if (!closed.isCompleted) {
+        closed.complete();
+      }
     });
     bad.write('x' * 4097);
     await bad.flush();
