@@ -7,6 +7,7 @@ class LanSettlementDecisionGateway {
   final LanRoundRecovery recovery;
   final Map<String, (FundedRound, int, String, int)> _accepted = {};
   final Map<String, int> _requestedDeposits = {};
+  final Map<String, FundedRound> _requestRounds = {};
 
   LanSettlementDecisionGateway(this.recovery);
 
@@ -46,13 +47,37 @@ class LanSettlementDecisionGateway {
     if (decision == 'forfeitAndLeave') {
       loop.forfeitAndLeave(seatId);
       _requestedDeposits.remove(seatId);
+      _requestRounds.remove(seatId);
     } else {
-      // Host must independently verify a real deposit before calling
-      // HostSettlementRecovery.addFunds. Never credit a client-declared amount.
+      // Host must independently verify a real deposit before crediting it.
       _requestedDeposits[seatId] = units;
+      _requestRounds[seatId] = round;
       loop.revisions.advance();
     }
     _accepted[key] = (round, expectedRevision, decision, units);
     return loop.revisions.value;
+  }
+
+  /// HOST ONLY. Invoke only after independently verifying the funds were
+  /// actually received. Never expose this method as a LAN client command.
+  /// A confirmed request is consumed, so it cannot credit money twice.
+  int confirmVerifiedDeposit(String seatId, int receivedUnits) {
+    final loop = recovery.currentLoop;
+    final round = recovery.session.currentRound;
+    final requested = _requestedDeposits[seatId];
+    if (receivedUnits <= 0 || requested == null ||
+        receivedUnits != requested || round == null || loop == null ||
+        !identical(_requestRounds[seatId], round) ||
+        !identical(loop.departures.fundedRound, round) ||
+        !round.isSettlementPending || loop.recovery == null ||
+        loop.recovery!.pendingDepartureIds.contains(seatId)) {
+      throw StateError('No matching active verified deposit request');
+    }
+    // Recovery performs the credit and invalidates prior settlement approvals.
+    // Do not consume the request if the credit itself fails.
+    loop.recovery!.addFunds(seatId, receivedUnits);
+    _requestedDeposits.remove(seatId);
+    _requestRounds.remove(seatId);
+    return loop.revisions.advance();
   }
 }
