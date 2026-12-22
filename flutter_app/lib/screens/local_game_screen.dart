@@ -35,7 +35,12 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     final cents = int.tryParse((match.group(2) ?? '').padRight(2, '0')) ?? 0;
     if (dollars == null || dollars > 1000000 || cents % 25 != 0) return null;
     final units = dollars * 4 + cents ~/ 25;
-    return units >= widget.game.minimumBetUnits ? units : null;
+    final game = widget.game;
+    return units >= game.minimumBetUnits &&
+            units <= game.affordableBetUnits &&
+            units % game.smallestChipUnits == 0
+        ? units
+        : null;
   }
 
   void _run(void Function() operation) {
@@ -58,7 +63,10 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
 
     if (view.phase == SessionPhase.betting) {
       controls.addAll([
-        const Text('Main wager (dollars, in \$0.25 increments)'),
+        Text('Table minimum: ${BlackjackTableScreen.money(game.minimumBetUnits)}'),
+        const Text('Table maximum: Not configured'),
+        Text('Maximum affordable wager: ${BlackjackTableScreen.money(game.affordableBetUnits)}'),
+        Text('Smallest chip: ${BlackjackTableScreen.money(game.smallestChipUnits)}'),
         SizedBox(
           width: 180,
           child: TextField(
@@ -71,7 +79,7 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
           onPressed: () {
             final units = _betUnits();
             if (units == null) {
-              setState(() => _error = 'Enter an affordable bet of at least \$1.25 in \$0.25 increments.');
+              setState(() => _error = 'Enter an affordable wager between the minimum and your bankroll, in smallest-chip increments.');
               return;
             }
             _run(() => game.betAndDeal(units));
@@ -99,6 +107,16 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     } else if (view.phase == SessionPhase.playerTurns) {
       if (view.availableActions.isEmpty) {
         controls.add(const Text('Waiting for another player.'));
+      } else {
+        final hands = [
+          for (final seat in view.seats)
+            if (seat.playerId == LocalGameSession.playerId) ...seat.hands,
+        ];
+        final index = hands.indexWhere((hand) => hand.handId == game.activeHumanHandId);
+        if (index >= 0) {
+          controls.add(Text('Choose an action for Hand ${index + 1}',
+              style: TextStyle(color: gold, fontWeight: FontWeight.bold)));
+        }
       }
       for (final action in PlayerAction.values) {
         if (!view.availableActions.contains(action)) continue;
@@ -132,6 +150,7 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
       child: BlackjackTableScreen(
         view: view,
         viewerId: LocalGameSession.playerId,
+        activeHandId: game.activeHumanHandId,
         controls: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
