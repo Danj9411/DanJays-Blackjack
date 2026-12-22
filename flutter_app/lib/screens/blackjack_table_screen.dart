@@ -11,10 +11,12 @@ class BlackjackTableScreen extends StatelessWidget {
     super.key,
     this.view,
     this.viewerId,
+    this.controls,
   }) : assert(view == null || viewerId != null);
 
   final TableView? view;
   final String? viewerId;
+  final Widget? controls;
 
   static String money(int units) => '\$${(units / 4).toStringAsFixed(2)}';
 
@@ -102,9 +104,12 @@ class BlackjackTableScreen extends StatelessWidget {
                           ),
                   ),
                   SizedBox(height: layout.controlSpacing),
-                  Text(snapshot?.phase == SessionPhase.betting
-                      ? 'Betting open: choose a wager in the next step.'
-                      : 'Betting and dealing are coming next.'),
+                  if (controls != null)
+                    controls!
+                  else
+                    Text(snapshot?.phase == SessionPhase.betting
+                        ? 'Betting open: choose a wager in the next step.'
+                        : 'Betting and dealing are coming next.'),
                 ],
               ),
             ),

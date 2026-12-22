@@ -1,0 +1,158 @@
+import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../local/local_game_session.dart';
+import '../theme/casino_theme.dart';
+import 'blackjack_table_screen.dart';
+
+/// Owns a local game for the duration of this route. Unsettled rounds cannot
+/// be discarded using Back; the backend must settle them first.
+class LocalGameScreen extends StatefulWidget {
+  const LocalGameScreen({super.key, required this.game});
+
+  final LocalGameSession game;
+
+  @override
+  State<LocalGameScreen> createState() => _LocalGameScreenState();
+}
+
+class _LocalGameScreenState extends State<LocalGameScreen> {
+  final TextEditingController _bet = TextEditingController(text: '1.25');
+  String? _error;
+
+  @override
+  void dispose() {
+    widget.game.cancelUnfundedBetting();
+    _bet.dispose();
+    super.dispose();
+  }
+
+  int? _betUnits() {
+    final text = _bet.text.trim();
+    final match = RegExp(r'^(\d+)(?:\.(\d{1,2}))?$').firstMatch(text);
+    if (match == null) return null;
+    final dollars = int.tryParse(match.group(1)!);
+    final cents = int.tryParse((match.group(2) ?? '').padRight(2, '0')) ?? 0;
+    if (dollars == null || dollars > 1000000 || cents % 25 != 0) return null;
+    final units = dollars * 4 + cents ~/ 25;
+    return units >= widget.game.minimumBetUnits ? units : null;
+  }
+
+  void _run(void Function() operation) {
+    try {
+      operation();
+      setState(() => _error = null);
+    } on StateError catch (error) {
+      setState(() => _error = error.message);
+    } on ArgumentError catch (error) {
+      setState(() => _error = error.message.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final game = widget.game;
+    final view = game.playerView;
+    final gold = CasinoPalette.classicGreen.accent;
+    final controls = <Widget>[];
+
+    if (view.phase == SessionPhase.betting) {
+      controls.addAll([
+        const Text('Main wager (dollars, in \$0.25 increments)'),
+        SizedBox(
+          width: 180,
+          child: TextField(
+            controller: _bet,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'Bet amount'),
+          ),
+        ),
+        FilledButton(
+          onPressed: () {
+            final units = _betUnits();
+            if (units == null) {
+              setState(() => _error = 'Enter an affordable bet of at least \$1.25 in \$0.25 increments.');
+              return;
+            }
+            _run(() => game.betAndDeal(units));
+          },
+          child: const Text('Place Bet & Deal'),
+        ),
+      ]);
+    } else if (game.awaitingHumanInsurance) {
+      controls.addAll([
+        const Text('Dealer shows an Ace. Choose insurance:'),
+        OutlinedButton(
+          onPressed: () => _run(() => game.chooseInsurance(InsuranceChoice.none)),
+          child: const Text('No Insurance'),
+        ),
+        OutlinedButton(
+          onPressed: () => _run(() => game.chooseInsurance(InsuranceChoice.insurance)),
+          child: const Text('Insurance'),
+        ),
+        if (game.canTakeEvenMoney)
+          OutlinedButton(
+            onPressed: () => _run(() => game.chooseInsurance(InsuranceChoice.evenMoney)),
+            child: const Text('Even Money'),
+          ),
+      ]);
+    } else if (view.phase == SessionPhase.playerTurns) {
+      if (view.availableActions.isEmpty) {
+        controls.add(const Text('Waiting for another player.'));
+      }
+      for (final action in PlayerAction.values) {
+        if (!view.availableActions.contains(action)) continue;
+        controls.add(OutlinedButton(
+          onPressed: () => _run(() => game.act(action)),
+          child: Text(action.name),
+        ));
+      }
+    } else if (view.phase == SessionPhase.settlementPending) {
+      controls.addAll([
+        Text('Settlement needs ${BlackjackTableScreen.money(view.contributionPerMemberUnits)} from each participant.'),
+        FilledButton(
+          onPressed: () => _run(game.fundSettlement),
+          child: const Text('Fund Settlement'),
+        ),
+      ]);
+    } else if (view.phase == SessionPhase.roundSettled) {
+      controls.add(FilledButton(
+        onPressed: () => _run(game.nextRound),
+        child: const Text('Next Round'),
+      ));
+    } else if (view.phase == SessionPhase.idle && game.session.pool.needsReplenishment) {
+      controls.add(FilledButton(
+        onPressed: () => _run(game.replenishAndOpenBetting),
+        child: const Text('Replenish Shared Pot'),
+      ));
+    }
+
+    return PopScope(
+      canPop: game.canLeave,
+      child: BlackjackTableScreen(
+        view: view,
+        viewerId: LocalGameSession.playerId,
+        controls: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 10,
+              runSpacing: 8,
+              children: controls,
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(_error!, style: const TextStyle(color: Color(0xFFFFB4AB))),
+            ],
+            if (!game.canLeave) ...[
+              const SizedBox(height: 8),
+              Text('Finish settlement before leaving the table.',
+                  style: TextStyle(color: gold)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

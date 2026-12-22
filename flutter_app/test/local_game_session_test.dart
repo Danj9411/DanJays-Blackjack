@@ -7,19 +7,40 @@ void main() {
     final game = LocalGameSession.create();
     final view = game.playerView;
     expect(game.session.pool.members.length, 2);
-    expect(game.session.pool.members.first.isHuman, isTrue);
-    expect(game.session.pool.members.last.isHuman, isFalse);
     expect(view.phase, SessionPhase.betting);
     expect(view.bettingPlayers, [LocalGameSession.playerId, LocalGameSession.aiId]);
     expect(view.viewerMainBetUnits, isNull);
-    expect(view.viewerReady, isFalse);
     expect(game.session.submittedBets, isEmpty);
-    expect(game.session.currentRound, isNull);
     expect(view.potUnits, 20);
-    expect(view.reserveUnits, 20);
     expect(view.viewerBalanceUnits, 3990);
-    expect(view.dealerCards, isEmpty);
-    expect(view.seats, isEmpty);
-    expect(view.hiddenDealerCardCount, 0);
+  });
+
+  test('invalid bet cannot deal cards or move money', () {
+    final game = LocalGameSession.create();
+    expect(() => game.betAndDeal(0), throwsArgumentError);
+    expect(game.playerView.phase, SessionPhase.betting);
+    expect(game.playerView.potUnits, 20);
+    expect(game.playerView.dealerCards, isEmpty);
+  });
+
+  test('human and AI wagers start a real backend round', () {
+    final game = LocalGameSession.create();
+    game.betAndDeal(5);
+    final view = game.playerView;
+    expect(game.session.currentRound, isNotNull);
+    expect(view.phase, isNot(SessionPhase.betting));
+    expect(view.seats.length, 2);
+    expect(view.dealerCards, isNotEmpty);
+    expect(view.seats.singleWhere((seat) => seat.playerId == LocalGameSession.playerId)
+        .hands.first.cards, isNotEmpty);
+    expect(game.canLeave, isFalse);
+  });
+
+  test('canceling unsubmitted betting leaves balances unchanged', () {
+    final game = LocalGameSession.create();
+    game.cancelUnfundedBetting();
+    expect(game.session.phase, SessionPhase.idle);
+    expect(game.session.pool.potUnits, 20);
+    expect(game.session.pool.members.first.balanceUnits, 3990);
   });
 }

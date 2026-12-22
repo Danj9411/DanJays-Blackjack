@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../layout/table_layout.dart';
 import '../local/local_game_session.dart';
 import '../theme/casino_theme.dart';
-import 'blackjack_table_screen.dart';
+import 'local_game_screen.dart';
 
 /// Navigation shell. Local sessions are created by the existing Dart engine.
 class BlackjackMainMenuScreen extends StatelessWidget {
@@ -62,10 +62,7 @@ class BlackjackMainMenuScreen extends StatelessWidget {
                       final game = LocalGameSession.create();
                       Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => BlackjackTableScreen(
-                            view: game.playerView,
-                            viewerId: LocalGameSession.playerId,
-                          ),
+                          builder: (_) => LocalGameScreen(game: game),
                         ),
                       );
                     },
