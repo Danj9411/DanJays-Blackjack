@@ -5,6 +5,7 @@ import '../theme/casino_theme.dart';
 import '../widgets/blackjack_card_row.dart';
 import '../widgets/casino_seating.dart';
 import '../widgets/hand_result_label.dart';
+import '../widgets/participant_hand_display.dart';
 import '../widgets/table_status_panel.dart';
 
 /// Uses only the player-specific public projection, never the mutable engine.
@@ -39,7 +40,6 @@ class BlackjackTableScreen extends StatelessWidget {
       ...?snapshot?.bettingPlayers.where((id) => id != viewerId),
       for (final seat in others) seat.playerId,
     }.toList();
-    // Use explicitly selected seats first, falling back to available positions.
     final usedPositions = <int>{localSeatPosition};
     final otherPositions = <int>[];
     for (final id in otherIds) {
@@ -122,8 +122,12 @@ class BlackjackTableScreen extends StatelessWidget {
             return participantHands.isEmpty
               ? const Text('Waiting to deal', textAlign: TextAlign.center)
               : Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6,
-                  children: [for (final hand in participantHands)
-                    BlackjackCardRow(cards: hand.cards, compact: true)]);
+                  children: [for (var handIndex = 0;
+                      handIndex < participantHands.length; handIndex++)
+                    ParticipantHandDisplay(
+                      hand: participantHands[handIndex],
+                      handNumber: participantHands.length > 1 ? handIndex + 1 : null,
+                    )]);
           }),
         )),
     ];
