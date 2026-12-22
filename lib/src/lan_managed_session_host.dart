@@ -1,0 +1,66 @@
+import 'dart:io';
+
+import 'blackjack_session.dart';
+import 'host_session_commands.dart';
+import 'host_session_coordinator.dart';
+import 'lan_host.dart';
+import 'lan_invites.dart';
+import 'lan_reconnect_policy.dart';
+import 'lan_recovery_ticker.dart';
+import 'lan_round_recovery.dart';
+import 'lan_session_host.dart';
+
+/// A player-hosted LAN game with recovery checks tied to server lifetime.
+/// This is an opt-in entry point; existing LanSessionHost.start is unchanged.
+class LanManagedSessionHost {
+  final LanHost host;
+  final LanRecoveryTicker ticker;
+  final LanReconnectPolicy reconnectPolicy;
+  bool _closed = false;
+
+  LanManagedSessionHost._(this.host, this.ticker, this.reconnectPolicy);
+
+  static Future<LanManagedSessionHost> start(BlackjackSession session, {
+    InternetAddress? address,
+    int port = 0,
+    LanInvites? invites,
+    HostSessionCommands? commands,
+    LanReconnectPolicy? reconnectPolicy,
+    Duration checkInterval = const Duration(seconds: 1),
+  }) async {
+    final sharedCommands = commands ?? HostSessionCommands(session);
+    if (!identical(sharedCommands.session, session)) {
+      throw ArgumentError('Commands must belong to this session');
+    }
+    final policy = reconnectPolicy ?? LanReconnectPolicy();
+    final coordinator = HostSessionCoordinator(
+        session, revisions: sharedCommands.revisions);
+    final ticker = LanRecoveryTicker(
+        LanRoundRecovery(session, coordinator, policy), interval: checkInterval);
+    final host = await LanSessionHost.start(session,
+        address: address,
+        port: port,
+        invites: invites,
+        commands: sharedCommands,
+        reconnectPolicy: policy);
+    try {
+      ticker.start();
+    } catch (_) {
+      await host.close();
+      rethrow;
+    }
+    return LanManagedSessionHost._(host, ticker, policy);
+  }
+
+  int get port => host.port;
+  InternetAddress get address => host.address;
+  bool get isRunning => !_closed && ticker.isRunning;
+
+  /// Stops the timer before closing sockets, including on repeated calls.
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    ticker.stop();
+    await host.close();
+  }
+}
