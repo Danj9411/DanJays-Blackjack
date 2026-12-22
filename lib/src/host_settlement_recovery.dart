@@ -22,6 +22,23 @@ class HostSettlementRecovery {
       .where((e) => e.value != SettlementRecoveryStatus.active)
       .map((e) => e.key));
 
+  /// Read-only status for authenticated, player-specific recovery views.
+  SettlementRecoveryStatus statusFor(String playerId) {
+    _checkPlayer(playerId);
+    return _statuses[playerId] ?? SettlementRecoveryStatus.active;
+  }
+
+  /// An approval is only valid for the current contribution plan.
+  bool isApprovedForCurrentPlan(String playerId) {
+    _checkPlayer(playerId);
+    if (_completed || !fundedRound.isSettlementPending ||
+        fundedRound.settlementShortfallUnits <= 0) return false;
+    final current = plan;
+    return current.isFundable &&
+        statusFor(playerId) == SettlementRecoveryStatus.active &&
+        _approved[playerId] == current.contributions[playerId];
+  }
+
   void _ensurePending() {
     if (_completed || !fundedRound.isSettlementPending ||
         fundedRound.settlementShortfallUnits <= 0) {
