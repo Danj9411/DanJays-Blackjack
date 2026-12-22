@@ -44,5 +44,7 @@ class ReconnectionGraceTracker {
       .where((entry) => !clock().isBefore(entry.value))
       .map((entry) => entry.key));
 
-  void clear(String playerId) => _deadlines.remove(playerId);
+  void clear(String playerId) {
+    _deadlines.remove(playerId);
+  }
 }
