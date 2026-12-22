@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'ai_player.dart';
 import 'blackjack_session.dart';
 import 'host_session_commands.dart';
 import 'host_session_coordinator.dart';
+import 'lan_ai_driver.dart';
 import 'lan_host.dart';
 import 'lan_invites.dart';
 import 'lan_reconnect_policy.dart';
@@ -32,11 +34,13 @@ class LanManagedSessionHost {
     LanReconnectPolicy? reconnectPolicy,
     Duration checkInterval = const Duration(seconds: 1),
     bool autoSettleApproved = false,
+    Iterable<AiPlayerController> aiPlayers = const [],
   }) async {
     final sharedCommands = commands ?? HostSessionCommands(session);
     if (!identical(sharedCommands.session, session)) {
       throw ArgumentError('Commands must belong to this session');
     }
+    final ai = LanAiDriver(session, sharedCommands, aiPlayers);
     final policy = reconnectPolicy ?? LanReconnectPolicy();
     final coordinator = HostSessionCoordinator(
         session, revisions: sharedCommands.revisions);
@@ -46,6 +50,7 @@ class LanManagedSessionHost {
     final ticker = LanRecoveryTicker(
       recovery,
       interval: checkInterval,
+      driveAi: aiPlayers.isEmpty ? null : ai.tick,
       // Opt-in. HostGameLoop refuses settlement unless the complete current
       // contribution plan has been funded and explicitly approved.
       settleApproved: autoSettleApproved
