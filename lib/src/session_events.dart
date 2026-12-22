@@ -4,6 +4,8 @@ enum SessionEventType {
   bettingCancelled, bettingExpired, roundStarted, insuranceRequired,
   insuranceChosen, playerActionAccepted, settlementPending,
   settlementCompleted, roundClosed,
+  sideBetSubmitted, sideBetWithdrawn, sideBetSettlementPending,
+  sideBetSettlementCompleted,
 }
 
 /// Immutable event with a strictly increasing session-local sequence.

@@ -13,7 +13,6 @@ enum SessionPhase {
 }
 
 /// Coordinates betting readiness and transitions between funded rounds.
-/// Use session action wrappers to journal every committed gameplay transition.
 class BlackjackSession {
   final PoolLedger pool;
   final Shoe shoe;
@@ -24,10 +23,14 @@ class BlackjackSession {
   List<String>? _bettingPlayers;
   DateTime? _bettingDeadline;
   final Map<String, int> _bets = {};
+  final Map<String, int> _sideBets = {};
   final Set<String> _ready = {};
   final List<SessionEvent> _events = [];
   bool _settlementRecorded = false;
   bool _pendingRecorded = false;
+  bool _sidePendingRecorded = false;
+  bool _sideSettledRecorded = false;
+  bool _insuranceRequiredRecorded = false;
 
   BlackjackSession(this.pool, this.shoe,
       {this.config = const RulesConfig(), DateTime Function()? clock})
@@ -44,6 +47,7 @@ class BlackjackSession {
   DateTime? get bettingDeadline => _bettingDeadline;
   List<String> get bettingPlayers => List.unmodifiable(_bettingPlayers ?? const <String>[]);
   Map<String, int> get submittedBets => Map.unmodifiable(_bets);
+  Map<String, int> get submittedSideBets => Map.unmodifiable(_sideBets);
   Set<String> get readyPlayers => Set.unmodifiable(_ready);
   List<SessionEvent> get events => List.unmodifiable(_events);
   List<SessionEvent> eventsAfter(int sequence) {
@@ -56,12 +60,26 @@ class BlackjackSession {
         playerId: playerId, amountUnits: amountUnits));
   }
 
-  /// Only emit settlement transitions after their underlying operations
-  /// succeed. Calling completeRound also observes direct FundedRound callers.
   void _recordSettlementStatus() {
     final funded = _current;
     if (funded == null) return;
-    if (funded.isSettlementPending && !_pendingRecorded) {
+    if (funded.sideStakes.isNotEmpty) {
+      if (funded.isSideBetSettlementPending && !_sidePendingRecorded) {
+        _record(SessionEventType.sideBetSettlementPending);
+        _sidePendingRecorded = true;
+      }
+      if (funded.areSideBetsSettled && !_sideSettledRecorded) {
+        _record(SessionEventType.sideBetSettlementCompleted);
+        _sideSettledRecorded = true;
+      }
+    }
+    if (funded.isInsuranceDecision && !funded.isSettlementPending &&
+        !_insuranceRequiredRecorded) {
+      _record(SessionEventType.insuranceRequired);
+      _insuranceRequiredRecorded = true;
+    }
+    if (!funded.isSideBetSettlementPending && funded.isSettlementPending &&
+        !_pendingRecorded) {
       _record(SessionEventType.settlementPending);
       _pendingRecorded = true;
     }
@@ -109,12 +127,11 @@ class BlackjackSession {
     _bettingPlayers = List.unmodifiable(playerIds);
     _bettingDeadline = timeout == null ? null : _clock().add(timeout);
     _bets.clear();
+    _sideBets.clear();
     _ready.clear();
     _record(SessionEventType.bettingOpened);
   }
 
-  /// Timeout cancels uncommitted bets without charging or auto-readying.
-  /// The host must poll this when idle.
   bool expireBetting() {
     final deadline = _bettingDeadline;
     if (!isBettingOpen || deadline == null || _clock().isBefore(deadline)) {
@@ -125,13 +142,13 @@ class BlackjackSession {
     return true;
   }
 
-  /// Validate the current member and wager again at readiness time, because
-  /// pool membership or balances may change while proposals are open.
   void _validateProposedBet(String playerId) {
     final units = _bets[playerId];
+    final sideUnits = _sideBets[playerId] ?? 0;
     final members = pool.members.where((member) => member.id == playerId);
-    if (units == null || units < pool.minimumBetUnits || members.length != 1 ||
-        members.single.balanceUnits < units) {
+    if (units == null || units < pool.minimumBetUnits ||
+        (sideUnits != 0 && sideUnits < pool.minimumBetUnits) ||
+        members.length != 1 || members.single.balanceUnits < units + sideUnits) {
       throw StateError('Missing, invalid, or unfunded bet for $playerId');
     }
   }
@@ -145,14 +162,46 @@ class BlackjackSession {
       throw ArgumentError.value(units, 'units', 'Below table minimum');
     }
     final members = pool.members.where((member) => member.id == playerId);
-    if (members.length != 1 || members.single.balanceUnits < units) {
+    if (members.length != 1 ||
+        members.single.balanceUnits < units + (_sideBets[playerId] ?? 0)) {
       throw StateError('Player is not seated or cannot afford bet');
     }
     _bets[playerId] = units;
     _record(SessionEventType.betSubmitted, playerId: playerId, amountUnits: units);
   }
 
-  /// A proposed bet can be withdrawn before readiness, with no funds moved.
+  /// Optional v1 three-card side bet; submitted before readiness, with the
+  /// same table minimum as the main wager. Both stakes must be affordable.
+  void submitSideBet(String playerId, int units) {
+    _requireBettingPlayer(playerId);
+    if (_ready.contains(playerId)) {
+      throw StateError('Unready before changing a side bet');
+    }
+    if (units < pool.minimumBetUnits) {
+      throw ArgumentError.value(units, 'units', 'Below table minimum');
+    }
+    final main = _bets[playerId];
+    if (main == null) throw StateError('Submit a main bet first');
+    final members = pool.members.where((member) => member.id == playerId);
+    if (members.length != 1 || members.single.balanceUnits < main + units) {
+      throw StateError('Player cannot afford combined wagers');
+    }
+    _sideBets[playerId] = units;
+    _record(SessionEventType.sideBetSubmitted,
+        playerId: playerId, amountUnits: units);
+  }
+
+  void withdrawSideBet(String playerId) {
+    _requireBettingPlayer(playerId);
+    if (_ready.contains(playerId)) {
+      throw StateError('Unready before withdrawing a side bet');
+    }
+    if (_sideBets.remove(playerId) == null) {
+      throw StateError('No submitted side bet to withdraw');
+    }
+    _record(SessionEventType.sideBetWithdrawn, playerId: playerId);
+  }
+
   void withdrawBet(String playerId) {
     _requireBettingPlayer(playerId);
     if (_ready.contains(playerId)) {
@@ -161,11 +210,12 @@ class BlackjackSession {
     if (_bets.remove(playerId) == null) {
       throw StateError('No submitted bet to withdraw');
     }
+    if (_sideBets.remove(playerId) != null) {
+      _record(SessionEventType.sideBetWithdrawn, playerId: playerId);
+    }
     _record(SessionEventType.betWithdrawn, playerId: playerId);
   }
 
-  /// Last readiness starts the funded round. Failure records no readiness or
-  /// round-start events and leaves the betting window open for correction.
   FundedRound? markReady(String playerId) {
     _requireBettingPlayer(playerId);
     _validateProposedBet(playerId);
@@ -178,8 +228,6 @@ class BlackjackSession {
       return null;
     }
     try {
-      // Recheck every ready player's bet, not only the final participant.
-      // An external pool change must not create a partially funded round.
       if (pool.isClosed || pool.isBetting || pool.needsReplenishment) {
         throw StateError('Pool is no longer available for betting');
       }
@@ -189,9 +237,11 @@ class BlackjackSession {
       final seats = [
         for (final id in players)
           RoundSeat(id, additionalStakeUnits:
-              (pool.members.singleWhere((m) => m.id == id).balanceUnits ~/ _bets[id]!) - 1),
+              ((pool.members.singleWhere((m) => m.id == id).balanceUnits -
+                  (_sideBets[id] ?? 0)) ~/ _bets[id]!) - 1),
       ];
-      final funded = _startFundedRound(seats, Map<String, int>.of(_bets));
+      final funded = _startFundedRound(seats, Map<String, int>.of(_bets),
+          sideStakes: Map<String, int>.of(_sideBets));
       _clearBetting();
       _record(SessionEventType.playerReady, playerId: playerId);
       _recordRoundStarted(funded);
@@ -205,10 +255,10 @@ class BlackjackSession {
   void _recordRoundStarted(FundedRound funded) {
     _pendingRecorded = false;
     _settlementRecorded = false;
+    _sidePendingRecorded = false;
+    _sideSettledRecorded = false;
+    _insuranceRequiredRecorded = false;
     _record(SessionEventType.roundStarted);
-    if (funded.isInsuranceDecision) {
-      _record(SessionEventType.insuranceRequired);
-    }
     _recordSettlementStatus();
   }
 
@@ -228,6 +278,7 @@ class BlackjackSession {
     _bettingPlayers = null;
     _bettingDeadline = null;
     _bets.clear();
+    _sideBets.clear();
     _ready.clear();
   }
 
@@ -237,29 +288,28 @@ class BlackjackSession {
     }
   }
 
-  /// Trusted direct startup, disallowed during a readiness window.
-  FundedRound startRound(List<RoundSeat> seats, Map<String, int> stakes) {
+  FundedRound startRound(List<RoundSeat> seats, Map<String, int> stakes,
+      {Map<String, int> sideStakes = const {}}) {
     if (isBettingOpen) {
       throw StateError('Finish or cancel the betting window first');
     }
-    final funded = _startFundedRound(seats, stakes);
+    final funded = _startFundedRound(seats, stakes, sideStakes: sideStakes);
     _recordRoundStarted(funded);
     return funded;
   }
 
-  FundedRound _startFundedRound(List<RoundSeat> seats, Map<String, int> stakes) {
+  FundedRound _startFundedRound(List<RoundSeat> seats, Map<String, int> stakes,
+      {Map<String, int> sideStakes = const {}}) {
     if (_current != null) {
       throw StateError('Complete the current round before starting another');
     }
     final round = BlackjackRound(shoe, seats, config: config);
-    final funded = FundedRound(pool, round, stakes);
+    final funded = FundedRound(pool, round, stakes, sideStakes: sideStakes);
     funded.start();
     _current = funded;
     return funded;
   }
 
-  /// Prefer these wrappers over direct FundedRound methods when consuming
-  /// session events. Rejected operations never append acceptance events.
   void act(String playerId, PlayerAction action) {
     final funded = _current;
     if (funded == null) throw StateError('No active round');
@@ -284,8 +334,6 @@ class BlackjackSession {
     return contribution;
   }
 
-  /// Direct FundedRound actions can be observed here, but their individual
-  /// action events cannot be reconstructed after the fact.
   void observeRoundStatus() => _recordSettlementStatus();
 
   void completeRound() {
