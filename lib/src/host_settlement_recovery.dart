@@ -80,7 +80,9 @@ class HostSettlementRecovery {
     if (_statuses.containsKey(playerId)) {
       throw StateError('Inactive player cannot add funds');
     }
-    if (units <= 0) throw ArgumentError.value(units, 'units');
+    if (units <= 0) {
+      throw ArgumentError.value(units, 'units');
+    }
     fundedRound.addFundsForSettlement(playerId, units);
     _approved.clear();
   }
@@ -103,11 +105,15 @@ class HostSettlementRecovery {
 
   bool get canCommit {
     final current = plan;
-    if (!current.isFundable) return false;
+    if (!current.isFundable) {
+      return false;
+    }
     for (final entry in current.contributions.entries) {
       if ((_statuses[entry.key] ?? SettlementRecoveryStatus.active) ==
               SettlementRecoveryStatus.active &&
-          _approved[entry.key] != entry.value) return false;
+          _approved[entry.key] != entry.value) {
+        return false;
+      }
     }
     return true;
   }
@@ -115,7 +121,9 @@ class HostSettlementRecovery {
   /// Atomic ledger funding/payout. Never charge a player twice.
   void commit() {
     _ensurePending();
-    if (!canCommit) throw StateError('Missing approvals or unfunded recovery');
+    if (!canCommit) {
+      throw StateError('Missing approvals or unfunded recovery');
+    }
     final contributions = plan.contributions;
     fundedRound.fundPendingSettlementWithPlan(contributions);
     _completed = true;
