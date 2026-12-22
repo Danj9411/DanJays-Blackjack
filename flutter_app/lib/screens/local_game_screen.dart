@@ -10,8 +10,6 @@ import '../widgets/chip_bet_selector.dart';
 import '../widgets/table_control_dock.dart';
 import 'blackjack_table_screen.dart';
 
-/// Owns a local game for the duration of this route. Unsettled rounds cannot
-/// be discarded using Back; the backend must settle them first.
 class LocalGameScreen extends StatefulWidget {
   const LocalGameScreen({super.key, required this.game});
   final LocalGameSession game;
@@ -134,7 +132,8 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     final game = widget.game;
     final view = game.playerView;
     final gold = CasinoPalette.classicGreen.accent;
-    final controls = <Widget>[];
+    final rightControls = <Widget>[];
+    final leftControls = <Widget>[];
     Widget? chips;
     Widget? betLabel;
 
@@ -144,11 +143,12 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
         onChipSelected: _addChip,
         onClear: () => _setBet(0),
         onRepeat: _previousBetUnits == null ? null : _repeatBet,
+        showManagement: false,
       );
       betLabel = Text('Current Bet: ${BlackjackTableScreen.money(_betUnits)}',
         key: const ValueKey('current-bet'),
         style: TextStyle(color: gold, fontSize: 20, fontWeight: FontWeight.bold));
-      controls.add(FilledButton(
+      rightControls.add(FilledButton(
         onPressed: _placeBet,
         style: FilledButton.styleFrom(
           backgroundColor: gold,
@@ -158,7 +158,7 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
         child: const Text('Place Bet & Deal'),
       ));
     } else if (game.awaitingHumanInsurance) {
-      controls.addAll([
+      rightControls.addAll([
         const Text('Dealer shows an Ace. Choose insurance:'),
         OutlinedButton(
           onPressed: () => _run(() => game.chooseInsurance(InsuranceChoice.none)),
@@ -176,17 +176,22 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
       ]);
     } else if (view.phase == SessionPhase.playerTurns) {
       if (view.availableActions.isEmpty) {
-        controls.add(const Text('Waiting for another player.'));
+        rightControls.add(const Text('Waiting for another player.'));
       }
       for (final action in PlayerAction.values) {
         if (!view.availableActions.contains(action)) continue;
-        controls.add(BlackjackActionButton(
+        final button = BlackjackActionButton(
           action: action,
           onPressed: () => _run(() => game.act(action)),
-        ));
+        );
+        if (action == PlayerAction.hit || action == PlayerAction.stand) {
+          leftControls.add(button);
+        } else {
+          rightControls.add(button);
+        }
       }
     } else if (view.phase == SessionPhase.settlementPending) {
-      controls.addAll([
+      rightControls.addAll([
         Text('Settlement needs ${BlackjackTableScreen.money(view.contributionPerMemberUnits)} from each participant.'),
         FilledButton(
           onPressed: () => _run(game.fundSettlement),
@@ -194,12 +199,12 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
         ),
       ]);
     } else if (view.phase == SessionPhase.roundSettled) {
-      controls.add(FilledButton(
+      rightControls.add(FilledButton(
         onPressed: () => _run(game.nextRound),
         child: const Text('Next Round'),
       ));
     } else if (view.phase == SessionPhase.idle && game.session.pool.needsReplenishment) {
-      controls.add(FilledButton(
+      rightControls.add(FilledButton(
         onPressed: () => _run(game.replenishAndOpenBetting),
         child: const Text('Replenish Shared Pot'),
       ));
@@ -218,6 +223,8 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
         onEmptySeatTap: view.phase == SessionPhase.betting ? _selectEmptySeat : null,
         controls: TableControlDock(
           chips: chips,
+          leftActions: leftControls.isEmpty ? null : Wrap(
+            spacing: 10, runSpacing: 8, children: leftControls),
           actions: Column(mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.end, children: [
               if (betLabel != null) ...[
@@ -225,7 +232,16 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
                 const SizedBox(height: 10),
               ],
               Wrap(alignment: WrapAlignment.end,
-                spacing: 10, runSpacing: 8, children: controls),
+                spacing: 10, runSpacing: 8, children: rightControls),
+              if (view.phase == SessionPhase.betting) ...[
+                const SizedBox(height: 2),
+                Wrap(spacing: 4, children: [
+                  TextButton(onPressed: () => _setBet(0),
+                    child: const Text('Clear Bet')),
+                  TextButton(onPressed: _previousBetUnits == null ? null : _repeatBet,
+                    child: const Text('Repeat Bet')),
+                ]),
+              ],
             ]),
           error: _error == null ? null : Padding(
             padding: const EdgeInsets.only(top: 8),
