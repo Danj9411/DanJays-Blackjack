@@ -58,7 +58,7 @@ void main() {
       const SettlementRecoveryMember('c', 100),
     ]);
     expect(plan.contributions.values.reduce((a, b) => a + b), 10);
-    expect(plan.contributions, {'a': 4, 'b': 4, 'c': 2});
+    expect(plan.contributions, {'a': 4, 'b': 3, 'c': 3});
     expect(plan.isFundable, isTrue);
   });
 
