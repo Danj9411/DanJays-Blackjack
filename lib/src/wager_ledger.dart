@@ -84,8 +84,9 @@ class WagerLedger {
     return settleBatch([WagerResult(playerId, handKey, outcome)])[handKey]!;
   }
 
-  Map<String, int> _calculatePayouts(List<WagerResult> results) {
-    if (results.isEmpty || results.length != _escrow.length) {
+  Map<String, int> _calculatePayouts(List<WagerResult> results,
+      {bool allowPartial = false}) {
+    if (results.isEmpty || (!allowPartial && results.length != _escrow.length)) {
       throw StateError('Settlement must include every outstanding wager');
     }
     final payouts = <String, int>{};
@@ -121,19 +122,19 @@ class WagerLedger {
     }
   }
 
-  /// Amount needed to cover all net payouts AND leave the requested reserve.
-  /// The reserve defaults to zero for existing callers.
+  /// When allowPartial is true, evaluate only the supplied phase's escrow;
+  /// all other wagers remain untouched for a later settlement phase.
   int requiredSettlementTopUpUnits(List<WagerResult> results,
-      {int reserveUnits = 0}) {
+      {int reserveUnits = 0, bool allowPartial = false}) {
     _checkReserve(reserveUnits);
-    final net = _netPot(_calculatePayouts(results));
+    final net = _netPot(_calculatePayouts(results, allowPartial: allowPartial));
     return net < reserveUnits ? reserveUnits - net : 0;
   }
 
   int fundSettlementShortfallEqually(List<WagerResult> results,
-      {int reserveUnits = 0}) {
+      {int reserveUnits = 0, bool allowPartial = false}) {
     final shortfall = requiredSettlementTopUpUnits(results,
-        reserveUnits: reserveUnits);
+        reserveUnits: reserveUnits, allowPartial: allowPartial);
     if (shortfall == 0) return 0;
     if (_balances.isEmpty) throw StateError('No pool members to fund settlement');
     final each = (shortfall + _balances.length - 1) ~/ _balances.length;
@@ -147,12 +148,12 @@ class WagerLedger {
     return each;
   }
 
-  /// Contributions and payouts commit together; all members contribute
-  /// equally, including winners. No partial payout is possible.
+  /// All members contribute equally, including winners. Validates the whole
+  /// phase before mutating any financial state.
   int settleWithEqualFunding(List<WagerResult> results,
-      {int reserveUnits = 0}) {
+      {int reserveUnits = 0, bool allowPartial = false}) {
     _checkReserve(reserveUnits);
-    final payouts = _calculatePayouts(results);
+    final payouts = _calculatePayouts(results, allowPartial: allowPartial);
     final netBeforeFunding = _netPot(payouts);
     final shortfall = netBeforeFunding < reserveUnits
         ? reserveUnits - netBeforeFunding : 0;
@@ -184,9 +185,9 @@ class WagerLedger {
   }
 
   Map<String, int> settleBatch(List<WagerResult> results,
-      {int reserveUnits = 0}) {
+      {int reserveUnits = 0, bool allowPartial = false}) {
     _checkReserve(reserveUnits);
-    final payouts = _calculatePayouts(results);
+    final payouts = _calculatePayouts(results, allowPartial: allowPartial);
     final netPot = _netPot(payouts);
     if (netPot < reserveUnits) {
       throw StateError('Insufficient pool funds or reserve for batch');
