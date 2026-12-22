@@ -10,14 +10,18 @@ import '../widgets/table_status_panel.dart';
 /// Uses only the player-specific public projection, never the mutable engine.
 class BlackjackTableScreen extends StatelessWidget {
   const BlackjackTableScreen({super.key, this.view, this.viewerId, this.controls,
-    this.activeHandId, this.minimumBetUnits, this.maximumBetUnits})
-      : assert(view == null || viewerId != null);
+    this.activeHandId, this.minimumBetUnits, this.maximumBetUnits,
+    this.localSeatPosition = 4, this.onEmptySeatTap})
+      : assert(view == null || viewerId != null),
+        assert(localSeatPosition >= 1 && localSeatPosition <= 7);
   final TableView? view;
   final String? viewerId;
   final Widget? controls;
   final String? activeHandId;
   final int? minimumBetUnits;
   final int? maximumBetUnits;
+  final int localSeatPosition;
+  final ValueChanged<int>? onEmptySeatTap;
   static String money(int units) => '\$${(units / 4).toStringAsFixed(2)}';
 
   @override
@@ -29,14 +33,14 @@ class BlackjackTableScreen extends StatelessWidget {
     final ownSeats = snapshot?.seats.where((s) => s.playerId == viewerId).toList() ?? <SeatView>[];
     final hands = [for (final seat in ownSeats) ...seat.hands];
     final others = snapshot?.seats.where((s) => s.playerId != viewerId).toList() ?? <SeatView>[];
-
-    // Betting participants are known before their round hands exist.
-    // Keep one seat per player ID instead of combining everyone into an AI seat.
     final otherIds = <String>{
       ...?snapshot?.bettingPlayers.where((id) => id != viewerId),
       for (final seat in others) seat.playerId,
     }.toList();
-    const otherPositions = <int>[3, 1, 2, 5, 6, 7];
+    // Keep the first opponent at Seat 3 where possible. Other players use
+    // the remaining positions; the local player's selected seat is reserved.
+    final otherPositions = <int>[3, 1, 2, 5, 6, 7, 4]
+        .where((position) => position != localSeatPosition).toList();
 
     Widget area(String heading, Widget contents) => Container(
       width: double.infinity, padding: EdgeInsets.all(layout.contentPadding),
@@ -85,7 +89,7 @@ class BlackjackTableScreen extends StatelessWidget {
     );
 
     final assignments = <SeatAssignment>[
-      SeatAssignment(position: 4, occupant: localSeat),
+      SeatAssignment(position: localSeatPosition, occupant: localSeat),
       for (var i = 0; i < otherIds.length && i < otherPositions.length; i++)
         SeatAssignment(position: otherPositions[i], occupant: CasinoSeat(
           label: 'Seat ${otherPositions[i]}',
@@ -141,7 +145,7 @@ class BlackjackTableScreen extends StatelessWidget {
               SizedBox(height: layout.controlSpacing),
             ],
             CrescentSeating(player: localSeat, aiPresent: otherIds.isNotEmpty,
-              assignments: assignments),
+              assignments: assignments, onEmptySeatTap: onEmptySeatTap),
             SizedBox(height: layout.controlSpacing),
             Text(snapshot == null ? 'Your Bankroll: Not started'
                 : 'Your Bankroll: ${money(snapshot.viewerBalanceUnits)}',

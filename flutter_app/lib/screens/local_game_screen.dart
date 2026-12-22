@@ -23,6 +23,7 @@ class LocalGameScreen extends StatefulWidget {
 class _LocalGameScreenState extends State<LocalGameScreen> {
   int _betUnits = 0;
   int? _previousBetUnits;
+  int _localSeatPosition = 4;
   String? _error;
 
   @override
@@ -40,6 +41,28 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     } on ArgumentError catch (error) {
       setState(() => _error = error.message.toString());
     }
+  }
+
+  Future<void> _selectEmptySeat(int position) async {
+    // Seating changes are deliberately restricted to betting before dealing.
+    if (widget.game.playerView.phase != SessionPhase.betting) return;
+    final choice = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (context) => SafeArea(child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(title: Text('Seat $position'), subtitle: const Text('Empty seat')),
+          ListTile(key: const ValueKey('move-here'),
+            title: const Text('Move Here'),
+            onTap: () => Navigator.pop(context, true)),
+          ListTile(title: const Text('Cancel'),
+            onTap: () => Navigator.pop(context, false)),
+        ],
+      )),
+    );
+    if (!mounted || choice != true) return;
+    if (widget.game.playerView.phase != SessionPhase.betting) return;
+    setState(() => _localSeatPosition = position);
   }
 
   void _setBet(int units) {
@@ -190,6 +213,8 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
         minimumBetUnits: game.minimumBetUnits,
         maximumBetUnits: game.maximumBetUnits,
         activeHandId: game.activeHumanHandId,
+        localSeatPosition: _localSeatPosition,
+        onEmptySeatTap: view.phase == SessionPhase.betting ? _selectEmptySeat : null,
         controls: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
