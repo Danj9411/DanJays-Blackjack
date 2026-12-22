@@ -132,11 +132,14 @@ class BlackjackTableScreen extends StatelessWidget {
               : 'Your Bankroll: ${money(snapshot.viewerBalanceUnits)}',
             key: const ValueKey('player-bankroll'),
             style: TextStyle(color: gold, fontWeight: FontWeight.bold))))]),
-      body: SafeArea(child: Stack(children: [
-        Positioned.fill(child: SingleChildScrollView(
+      // The table scrolls inside its own space. The dock has its own space
+      // below it, so buttons cannot obscure seats or intercept seat taps.
+      body: SafeArea(child: Column(children: [
+        Expanded(child: SingleChildScrollView(
+          key: const ValueKey('table-scroll-region'),
           padding: EdgeInsets.all(layout.contentPadding),
           child: Center(child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 900),
+            constraints: const BoxConstraints(maxWidth: 1600),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               if (minimumBetUnits != null) ...[
                 Center(child: Wrap(key: const ValueKey('table-limits'),
@@ -157,16 +160,15 @@ class BlackjackTableScreen extends StatelessWidget {
               SizedBox(height: layout.controlSpacing),
               CrescentSeating(player: localSeat, aiPresent: otherIds.isNotEmpty,
                 assignments: assignments, onEmptySeatTap: onEmptySeatTap),
-              // Reserve scroll room for a crowded table, but never put controls
-              // below the table in the scrolling column.
-              if (controls != null) const SizedBox(height: 160),
             ]),
           )),
         )),
         if (controls != null)
-          Positioned(left: 12, right: 12, bottom: 8,
+          Padding(key: const ValueKey('protected-control-region'),
+            padding: EdgeInsets.fromLTRB(layout.contentPadding, 4,
+              layout.contentPadding, 8),
             child: Center(child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 900),
+              constraints: const BoxConstraints(maxWidth: 1600),
               child: controls!))),
       ])),
     );
