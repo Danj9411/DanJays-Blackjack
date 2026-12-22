@@ -74,7 +74,9 @@ class CrescentSeating extends StatelessWidget {
               spacing: 8, runSpacing: 8,
               children: [aiSeat, player]),
             const SizedBox(height: 6),
-            SizedBox(height: 65,
+            // Two lines of seat text plus padding need more than 65px.
+            // Reserve enough height to avoid RenderFlex overflow in tests.
+            SizedBox(height: 96,
               child: ListView(scrollDirection: Axis.horizontal,
                 shrinkWrap: true,
                 children: [for (final seat in empties)
