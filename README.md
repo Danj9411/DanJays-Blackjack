@@ -12,8 +12,9 @@ Pure Dart Blackjack engine and shared-pool economy. **Core gameplay and financia
 - Shared pool, bankrolls, wagers, escrow, insurance/even money, settlement, equal replenishment and shortfall funding, Color Up and Pity Money.
 - Transactional shoe, dealer draw, round/gameplay and financial ledger rollback. Funded actions and insurance decisions coordinate game and wager rollback; failed funded-round startup releases the betting window.
 - Independent command/state gate and executor scaffolding (not yet a complete network-facing session protocol).
-- **Session lifecycle first slice:** `BlackjackSession` starts a funded round, retains the current round until settlement, collects its discards once, applies the configured boundary reshuffle policy, and permits a subsequent round. The caller still supplies seats and stakes and drives player actions/insurance.
-- Dart regression tests for gameplay, card identity, economy, settlement, rollback and lifecycle boundaries.
+- **Session lifecycle:** `BlackjackSession` manages one funded round at a time, returns discards and applies boundary reshuffles, and allows subsequent rounds.
+- **Betting and readiness first slice:** `openBetting(playerIds)`, `submitBet(playerId, units)`, `markReady(playerId)`, `unready(playerId)` and `cancelBetting()`. Bets are proposals until everyone is ready; the final ready action attempts to start a funded round through the existing protected ledger. If startup fails, the window remains open and the last ready flag is undone. This is an engine API, not a multiplayer UI.
+- Dart regression tests for gameplay, card identity, economy, settlement, rollback, lifecycle and betting readiness.
 
 ## Run locally
 
@@ -32,12 +33,13 @@ The example is an engine demonstration, not a complete console game. The console
 
 - `BlackjackRound` owns cards, hands, visibility and rules. `RoundSeat.additionalStakeUnits` is an abstract action allowance, not a bankroll.
 - `FundedRound` coordinates rules with `WagerLedger` and `PoolLedger` for real financial decisions.
-- `BlackjackSession` owns **between-round lifecycle** only. It does not auto-place bets or accept unauthenticated remote commands. `completeRound()` is allowed only after a funded round is fully settled, not while settlement contributions remain pending.
+- `BlackjackSession` coordinates **between-round lifecycle and pre-round readiness** only. It does not accept unauthenticated remote commands. `completeRound()` is allowed only after a funded round is fully settled, not while settlement contributions remain pending.
+- `submitBet` does not debit funds; `FundedRound.start()` validates and commits initial stakes once all participants are ready. A ready player must unready before changing their proposed bet.
 - Public `BlackjackRound` objects expose the hole card to trusted engine code. Never send them directly to remote clients; a future projection layer must redact hidden information.
 
 ## Next work
 
-1. Expand lifecycle orchestration: betting windows and readiness, side-bet decision windows, dealer-peek policy, and explicit transition events.
+1. Expand lifecycle orchestration: betting timers and readiness policies, side-bet decision windows, dealer-peek policy, and explicit transition events.
 2. Add full session command routing, revision checks, safe per-seat state projections and disconnect/reconnect handling.
 3. AI strategy, multiplayer transport and host management.
 4. Flutter presentation layer after the engine/session boundaries are ready.
