@@ -86,7 +86,7 @@ class BlackjackCardWidget extends StatelessWidget {
               Positioned(top: 4, left: 4, child: index()),
               Positioned(bottom: 4, right: 4,
                 child: RotatedBox(quarterTurns: 2, child: index())),
-              if (card.rank == Rank.ace ||
+              if (card!.rank == Rank.ace ||
                   card.rank == Rank.jack || card.rank == Rank.queen ||
                   card.rank == Rank.king)
                 Center(child: Text(card.rank == Rank.ace ? suit : rank,
