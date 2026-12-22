@@ -6,7 +6,6 @@ import 'rules.dart';
 import 'wager_ledger.dart';
 
 /// Coordinates gameplay, wagers and an optional insurance decision window.
-/// Unexpected engine exceptions still require transaction rollback work.
 class FundedRound {
   final PoolLedger pool;
   final BlackjackRound round;
@@ -98,11 +97,23 @@ class FundedRound {
     if (!pendingInsurancePlayers.contains(playerId)) {
       throw StateError('Unknown player or insurance choice already recorded');
     }
-    InsuranceSettlement.choose(round, wagers, playerId, choice, stakes[playerId]!);
-    _choices[playerId] = choice;
-    if (pendingInsurancePlayers.isEmpty) {
-      round.resolveInsuranceDecision();
-      _settleIfFinished();
+    final choicesBefore = Map<String, InsuranceChoice>.of(_choices);
+    final pendingBefore = _pendingResults;
+    final settledBefore = _settled;
+    try {
+      wagers.transaction(() => round.transaction(() {
+        InsuranceSettlement.choose(round, wagers, playerId, choice, stakes[playerId]!);
+        _choices[playerId] = choice;
+        if (pendingInsurancePlayers.isEmpty) {
+          round.resolveInsuranceDecision();
+          _settleIfFinished();
+        }
+      }));
+    } catch (_) {
+      _choices..clear()..addAll(choicesBefore);
+      _pendingResults = pendingBefore;
+      _settled = settledBefore;
+      rethrow;
     }
   }
 
@@ -121,16 +132,26 @@ class FundedRound {
       }
       round.shoe.ensureAvailable(action == PlayerAction.split ? 2 : 1);
     }
-    final previousHandIds = seat.hands.map((h) => h.id).toSet();
-    round.act(playerId, action);
-    if (action == PlayerAction.doubleDown) {
-      wagers.increase(playerId, handId, stake);
-    } else if (action == PlayerAction.split) {
-      final added = seat.hands.where((h) => !previousHandIds.contains(h.id)).toList();
-      if (added.length != 1) throw StateError('Unexpected split hand count');
-      wagers.place(playerId, added.single.id, stake);
+    final pendingBefore = _pendingResults;
+    final settledBefore = _settled;
+    try {
+      wagers.transaction(() => round.transaction(() {
+        final previousHandIds = seat.hands.map((h) => h.id).toSet();
+        round.act(playerId, action);
+        if (action == PlayerAction.doubleDown) {
+          wagers.increase(playerId, handId, stake);
+        } else if (action == PlayerAction.split) {
+          final added = seat.hands.where((h) => !previousHandIds.contains(h.id)).toList();
+          if (added.length != 1) throw StateError('Unexpected split hand count');
+          wagers.place(playerId, added.single.id, stake);
+        }
+        _settleIfFinished();
+      }));
+    } catch (_) {
+      _pendingResults = pendingBefore;
+      _settled = settledBefore;
+      rethrow;
     }
-    _settleIfFinished();
   }
 
   void _settleIfFinished() {

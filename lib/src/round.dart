@@ -57,6 +57,58 @@ class BlackjackRound {
       ? seats[currentSeatIndex].hands[currentHandIndex] : null;
   bool get dealerNatural => dealerCards.length == 2 && evaluateHand(dealerCards).total == 21;
 
+  /// Execute a synchronous round operation atomically, including shoe draws,
+  /// hand objects, seat serials, turn indexes and card visibility.
+  /// FundedRound combines this with WagerLedger.transaction.
+  T transaction<T>(T Function() operation) {
+    final phaseBefore = phase;
+    final seatIndexBefore = currentSeatIndex;
+    final handIndexBefore = currentHandIndex;
+    final collectedBefore = _discardsCollected;
+    final dealerBefore = List<PlayingCard>.of(dealerCards);
+    final visibleBefore = List<PlayingCard>.of(_visible);
+    final handsBefore = <RoundSeat, List<PlayerHand>>{
+      for (final seat in seats) seat: List<PlayerHand>.of(seat.hands),
+    };
+    final stakesBefore = <RoundSeat, int>{
+      for (final seat in seats) seat: seat.additionalStakeUnits,
+    };
+    final serialsBefore = <RoundSeat, int>{
+      for (final seat in seats) seat: seat._handSerial,
+    };
+    final cardsBefore = <PlayerHand, List<PlayingCard>>{};
+    final flagsBefore = <PlayerHand, (bool, bool, bool)>{};
+    for (final seat in seats) {
+      for (final hand in seat.hands) {
+        cardsBefore[hand] = List<PlayingCard>.of(hand.cards);
+        flagsBefore[hand] = (hand.finished, hand.surrendered, hand.doubled);
+      }
+    }
+    try {
+      return shoe.transaction(operation);
+    } catch (_) {
+      phase = phaseBefore;
+      currentSeatIndex = seatIndexBefore;
+      currentHandIndex = handIndexBefore;
+      _discardsCollected = collectedBefore;
+      dealerCards..clear()..addAll(dealerBefore);
+      _visible..clear()..addAll(visibleBefore);
+      for (final seat in seats) {
+        seat.hands..clear()..addAll(handsBefore[seat]!);
+        seat.additionalStakeUnits = stakesBefore[seat]!;
+        seat._handSerial = serialsBefore[seat]!;
+      }
+      for (final hand in cardsBefore.keys) {
+        hand.cards..clear()..addAll(cardsBefore[hand]!);
+        final flags = flagsBefore[hand]!;
+        hand.finished = flags.$1;
+        hand.surrendered = flags.$2;
+        hand.doubled = flags.$3;
+      }
+      rethrow;
+    }
+  }
+
   /// Existing rules-only callers retain immediate resolution by default.
   /// Funded sessions opt in so the hole card stays hidden until all players
   /// have made an insurance/even-money decision.
@@ -156,8 +208,7 @@ class BlackjackRound {
     try {
       _advancePastCompletedHands();
     } catch (_) {
-      // Dealer failure must not strand the last player in a completed turn.
-      // Restore the last action's state when it did not itself draw a card.
+      // Existing rules-only callers retain rollback for non-drawing actions.
       if (action == PlayerAction.stand || action == PlayerAction.surrender) {
         hand.finished = finishedBefore;
         if (action == PlayerAction.surrender) hand.surrendered = false;
