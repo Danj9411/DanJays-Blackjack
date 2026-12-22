@@ -31,7 +31,7 @@ class BlackjackWelcomeScreen extends StatelessWidget {
     final Type engineType = BlackjackSession;
     final layout = TableLayout.of(context);
     final compact = layout.isCompact;
-    const gold = CasinoPalette.classicGreen.accent;
+    final gold = CasinoPalette.classicGreen.accent;
 
     return Scaffold(
       backgroundColor: CasinoPalette.classicGreen.tableBackground,
