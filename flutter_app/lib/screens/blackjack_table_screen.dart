@@ -130,16 +130,24 @@ class BlackjackTableScreen extends StatelessWidget {
         padding: EdgeInsets.all(layout.contentPadding),
         child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 900),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (minimumBetUnits != null) ...[
-              Wrap(key: const ValueKey('table-limits'), alignment: WrapAlignment.center,
-                spacing: 24, runSpacing: 6, children: [
-                  Text('TABLE MIN ${money(minimumBetUnits!)}',
-                    style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
-                  Text('TABLE MAX ${maximumBetUnits == null ? 'NO LIMIT' : money(maximumBetUnits!)}',
-                    style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
-                ]),
-              SizedBox(height: layout.controlSpacing),
-            ],
+            Wrap(key: const ValueKey('table-header'),
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 24, runSpacing: 6, children: [
+                if (minimumBetUnits != null)
+                  Wrap(key: const ValueKey('table-limits'),
+                    spacing: 18, runSpacing: 6, children: [
+                      Text('TABLE MIN ${money(minimumBetUnits!)}',
+                        style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+                      Text('TABLE MAX ${maximumBetUnits == null ? 'NO LIMIT' : money(maximumBetUnits!)}',
+                        style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+                    ]),
+                Text(snapshot == null ? 'Your Bankroll: Not started'
+                    : 'Your Bankroll: ${money(snapshot.viewerBalanceUnits)}',
+                  key: const ValueKey('player-bankroll'),
+                  style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+              ]),
+            SizedBox(height: layout.controlSpacing),
             DealerFeltArea(
               cards: snapshot?.dealerCards ?? const <CardFace>[],
               hiddenCount: snapshot?.hiddenDealerCardCount ?? 0,
@@ -148,11 +156,6 @@ class BlackjackTableScreen extends StatelessWidget {
             SizedBox(height: layout.controlSpacing),
             CrescentSeating(player: localSeat, aiPresent: otherIds.isNotEmpty,
               assignments: assignments, onEmptySeatTap: onEmptySeatTap),
-            SizedBox(height: layout.controlSpacing),
-            Text(snapshot == null ? 'Your Bankroll: Not started'
-                : 'Your Bankroll: ${money(snapshot.viewerBalanceUnits)}',
-              key: const ValueKey('player-bankroll'),
-              style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
             SizedBox(height: layout.controlSpacing),
             if (controls != null) controls! else
               Text(snapshot?.phase == SessionPhase.betting
