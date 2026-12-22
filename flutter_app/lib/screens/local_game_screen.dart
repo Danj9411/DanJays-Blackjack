@@ -17,8 +17,16 @@ class LocalGameScreen extends StatefulWidget {
 }
 
 class _LocalGameScreenState extends State<LocalGameScreen> {
-  final TextEditingController _bet = TextEditingController(text: '1.25');
+  late final TextEditingController _bet;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _bet = TextEditingController(
+      text: BlackjackTableScreen.money(widget.game.minimumBetUnits).substring(1),
+    );
+  }
 
   @override
   void dispose() {
@@ -38,6 +46,7 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     final game = widget.game;
     return units >= game.minimumBetUnits &&
             units <= game.affordableBetUnits &&
+            (game.maximumBetUnits == null || units <= game.maximumBetUnits!) &&
             units % game.smallestChipUnits == 0
         ? units
         : null;
@@ -64,7 +73,9 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     if (view.phase == SessionPhase.betting) {
       controls.addAll([
         Text('Table minimum: ${BlackjackTableScreen.money(game.minimumBetUnits)}'),
-        const Text('Table maximum: Not configured'),
+        Text(game.maximumBetUnits == null
+            ? 'Table maximum: Not configured'
+            : 'Table maximum: ${BlackjackTableScreen.money(game.maximumBetUnits!)}'),
         Text('Maximum affordable wager: ${BlackjackTableScreen.money(game.affordableBetUnits)}'),
         Text('Smallest chip: ${BlackjackTableScreen.money(game.smallestChipUnits)}'),
         SizedBox(
@@ -79,7 +90,7 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
           onPressed: () {
             final units = _betUnits();
             if (units == null) {
-              setState(() => _error = 'Enter an affordable wager between the minimum and your bankroll, in smallest-chip increments.');
+              setState(() => _error = 'Enter a wager within table limits and bankroll, in smallest-chip increments.');
               return;
             }
             _run(() => game.betAndDeal(units));
