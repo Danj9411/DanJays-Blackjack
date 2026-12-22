@@ -4,6 +4,7 @@ import '../layout/table_layout.dart';
 import '../local/local_game_session.dart';
 import '../theme/casino_theme.dart';
 import 'local_game_screen.dart';
+import 'local_table_settings_screen.dart';
 
 /// Navigation shell. Local sessions are created by the existing Dart engine.
 class BlackjackMainMenuScreen extends StatelessWidget {
@@ -85,7 +86,13 @@ class BlackjackMainMenuScreen extends StatelessWidget {
                       side: BorderSide(color: gold, width: 1.5),
                       padding: buttonPadding,
                     ),
-                    onPressed: () => showNotReady('Settings'),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const LocalTableSettingsScreen(),
+                        ),
+                      );
+                    },
                     child: const Text('Settings'),
                   ),
                 ],

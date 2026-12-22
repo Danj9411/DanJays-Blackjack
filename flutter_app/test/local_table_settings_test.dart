@@ -1,0 +1,55 @@
+import 'package:danjays_blackjack_app/local/local_game_session.dart';
+import 'package:danjays_blackjack_app/local/local_table_settings.dart';
+import 'package:danjays_blackjack_app/screens/local_table_settings_screen.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  setUp(() => LocalTablePreferences.current = const LocalTableSettings());
+  tearDown(() => LocalTablePreferences.current = const LocalTableSettings());
+
+  test('invalid chip multiples and inverted limits are rejected', () {
+    expect(() => const LocalTableSettings(
+      minimumBetUnits: 5, smallestChipUnits: 4).validate(), throwsArgumentError);
+    expect(() => const LocalTableSettings(
+      minimumBetUnits: 8, maximumBetUnits: 4).validate(), throwsArgumentError);
+    expect(() => const LocalTableSettings(
+      minimumBetUnits: 4, maximumBetUnits: 5, smallestChipUnits: 2).validate(),
+      throwsArgumentError);
+  });
+
+  test('configured rules apply to a new game and limit wagers', () {
+    const settings = LocalTableSettings(
+      minimumBetUnits: 8,
+      maximumBetUnits: 20,
+      smallestChipUnits: 2,
+      decks: 2,
+      dealerHitsSoft17: true,
+    );
+    final game = LocalGameSession.create(settings: settings);
+    expect(game.minimumBetUnits, 8);
+    expect(game.maximumBetUnits, 20);
+    expect(game.smallestChipUnits, 2);
+    expect(game.session.config.decks, 2);
+    expect(game.session.config.dealerHitsSoft17, isTrue);
+    expect(() => game.betAndDeal(21), throwsArgumentError);
+    expect(() => game.betAndDeal(9), throwsArgumentError);
+    expect(game.playerView.dealerCards, isEmpty);
+    expect(game.session.submittedBets, isEmpty);
+    game.betAndDeal(8);
+    expect(game.session.currentRound, isNotNull);
+  });
+
+  testWidgets('settings screen saves rules for the next local game', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: LocalTableSettingsScreen()));
+    expect(find.text('Local Table Settings'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Minimum bet (dollars)'), '2.00');
+    await tester.enterText(find.widgetWithText(TextField, 'Maximum bet (dollars)'), '10.00');
+    await tester.ensureVisible(find.text('Save Settings'));
+    await tester.tap(find.text('Save Settings'));
+    await tester.pump();
+    expect(LocalTablePreferences.current.minimumBetUnits, 8);
+    expect(LocalTablePreferences.current.maximumBetUnits, 40);
+    expect(LocalGameSession.create().minimumBetUnits, 8);
+  });
+}
