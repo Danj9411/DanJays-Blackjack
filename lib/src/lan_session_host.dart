@@ -22,6 +22,7 @@ class LanSessionHost {
     HostSessionCommands? commands,
     bool autoAdvanceRounds = false,
     LanReconnectPolicy? reconnectPolicy,
+    Map<String, dynamic> Function(String, Map<String, dynamic>)? submitSettlementApproval,
   }) {
     final coordinator = commands ?? HostSessionCommands(session);
     if (!identical(coordinator.session, session)) {
@@ -40,6 +41,7 @@ class LanSessionHost {
       playerDisconnected: reconnect.disconnected,
       tableForPlayer: (playerId) => TableProjection.forPlayer(session, playerId),
       currentRevision: () => coordinator.revision,
+      submitSettlementApproval: submitSettlementApproval,
       afterAcceptedCommand: advance == null ? null : () {
         advance.advanceIfReady();
       },

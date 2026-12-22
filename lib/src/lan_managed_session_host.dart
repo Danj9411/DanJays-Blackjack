@@ -9,6 +9,7 @@ import 'lan_reconnect_policy.dart';
 import 'lan_recovery_ticker.dart';
 import 'lan_round_recovery.dart';
 import 'lan_session_host.dart';
+import 'lan_settlement_approval_gateway.dart';
 
 /// A player-hosted LAN game with recovery checks tied to server lifetime.
 /// This is an opt-in entry point; existing LanSessionHost.start is unchanged.
@@ -35,8 +36,10 @@ class LanManagedSessionHost {
     final policy = reconnectPolicy ?? LanReconnectPolicy();
     final coordinator = HostSessionCoordinator(
         session, revisions: sharedCommands.revisions);
+    final recovery = LanRoundRecovery(session, coordinator, policy);
+    final approvals = LanSettlementApprovalGateway(recovery);
     final ticker = LanRecoveryTicker(
-      LanRoundRecovery(session, coordinator, policy),
+      recovery,
       interval: checkInterval,
       afterRoundClosed: () {
         // Cleanup has already removed expired seats. Never open betting with
@@ -59,7 +62,20 @@ class LanManagedSessionHost {
         port: port,
         invites: invites,
         commands: sharedCommands,
-        reconnectPolicy: policy);
+        reconnectPolicy: policy,
+        submitSettlementApproval: (seat, request) {
+          final revision = approvals.approve(
+            seat,
+            request['commandId'] as String,
+            request['expectedRevision'] as int,
+            request['units'] as int,
+          );
+          return {
+            'type': 'settlement_approval_accepted',
+            'commandId': request['commandId'],
+            'revision': revision,
+          };
+        });
     try {
       ticker.start();
     } catch (_) {
