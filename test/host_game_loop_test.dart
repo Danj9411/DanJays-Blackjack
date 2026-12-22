@@ -2,7 +2,7 @@ import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('host loop detects expiry, blocks unapproved funding and cleans up', () {
+  test('host loop detects expiry, settles capped funds and cleans up', () {
     final pool = PoolLedger(minimumBetUnits: 5);
     pool.join('p', isHuman: true, balanceUnits: 100);
     final session = BlackjackSession(pool, Shoe.ordered([
@@ -29,14 +29,12 @@ void main() {
     session.act('p', PlayerAction.stand);
     if (session.currentRound!.isSettlementPending) {
       loop.poll();
-      expect(loop.settleIfApproved(), isFalse);
       final recovery = loop.recovery!;
       final amount = recovery.plan.contributions['p']!;
-      if (recovery.plan.isFundable) {
-        // An expired disconnect is host-authorized, not player-approved.
-        expect(amount, lessThanOrEqualTo(session.currentRound!.wagers.balances['p']!));
-        expect(loop.settleIfApproved(), isTrue);
-      }
+      expect(recovery.plan.isFundable, isTrue);
+      expect(amount, lessThanOrEqualTo(session.currentRound!.wagers.balances['p']!));
+      // An expired disconnect is host-authorized, not player-approved.
+      expect(loop.settleIfApproved(), isTrue);
     }
     expect(session.phase, SessionPhase.roundSettled);
     final result = loop.finishIfReady();
