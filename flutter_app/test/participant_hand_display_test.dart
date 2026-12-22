@@ -1,7 +1,7 @@
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
-import 'package:flutter/material.dart';
+import 'package:danjays_blackjack_app/widgets/participant_hand_display.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:danjays_blackjack_flutter/widgets/participant_hand_display.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('AI hand displays public total and wager without early result', (tester) async {
