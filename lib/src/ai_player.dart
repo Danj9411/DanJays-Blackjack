@@ -1,3 +1,4 @@
+import 'ai_profiles.dart';
 import 'blackjack_session.dart';
 import 'card.dart';
 import 'hand.dart';
@@ -66,20 +67,28 @@ class AiPlayerController {
   final BlackjackSession session;
   final String playerId;
   final AiDecisionPolicy policy;
-  final bool playSideBet;
+  final AiBettingProfile bettingProfile;
 
   AiPlayerController(this.session, this.playerId,
-      {this.policy = const AiDecisionPolicy(), this.playSideBet = false}) {
+      {this.policy = const AiDecisionPolicy(),
+      AiBettingProfile? bettingProfile,
+      bool playSideBet = false})
+      : bettingProfile = bettingProfile ??
+            AiBettingProfile(placeSideBet: playSideBet) {
     if (!session.pool.members.any((m) => m.id == playerId && !m.isHuman)) {
       throw ArgumentError.value(playerId, 'playerId', 'AI requires a bot member');
     }
   }
 
-  /// Place minimum wagers and ready. The host opens betting first.
+  /// Choose an affordable wager from the profile and mark ready.
   void betAndReady() {
     final minimum = session.pool.minimumBetUnits;
-    session.submitBet(playerId, minimum);
-    if (playSideBet) session.submitSideBet(playerId, minimum);
+    final bankroll = session.pool.members
+        .singleWhere((m) => m.id == playerId).balanceUnits;
+    final main = bettingProfile.mainWager(minimum, bankroll);
+    session.submitBet(playerId, main);
+    final side = bettingProfile.sideWager(minimum, bankroll - main);
+    if (side != null) session.submitSideBet(playerId, side);
     session.markReady(playerId);
   }
 
