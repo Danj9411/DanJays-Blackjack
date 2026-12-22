@@ -1,19 +1,33 @@
+import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../layout/table_layout.dart';
 import '../theme/casino_theme.dart';
+import '../widgets/blackjack_card_row.dart';
 
-/// Empty table shell. No cards, bankrolls or pot amounts are invented here.
-/// Future steps will populate this screen from backend-provided state.
+/// Renders only a player-specific backend projection. Without one, the table
+/// stays empty until a local game session is connected in a later milestone.
 class BlackjackTableScreen extends StatelessWidget {
-  const BlackjackTableScreen({super.key});
+  const BlackjackTableScreen({
+    super.key,
+    this.view,
+    this.viewerId,
+  }) : assert(view == null || viewerId != null);
+
+  final TableView? view;
+  final String? viewerId;
 
   @override
   Widget build(BuildContext context) {
     final layout = TableLayout.of(context);
     final gold = CasinoPalette.classicGreen.accent;
+    final snapshot = view;
+    final compact = layout.isCompact;
+    final viewerSeats = snapshot == null
+        ? const <SeatView>[]
+        : snapshot.seats.where((seat) => seat.playerId == viewerId).toList();
 
-    Widget area(String heading, String message) => Container(
+    Widget area(String heading, Widget contents) => Container(
           width: double.infinity,
           padding: EdgeInsets.all(layout.contentPadding),
           decoration: BoxDecoration(
@@ -25,7 +39,7 @@ class BlackjackTableScreen extends StatelessWidget {
             children: [
               Text(heading, style: TextStyle(color: gold, fontSize: 20)),
               SizedBox(height: layout.controlSpacing),
-              Text(message, textAlign: TextAlign.center),
+              contents,
             ],
           ),
         );
@@ -45,7 +59,14 @@ class BlackjackTableScreen extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  area('Dealer', 'No cards dealt'),
+                  area(
+                    'Dealer',
+                    BlackjackCardRow(
+                      cards: snapshot?.dealerCards ?? const <CardFace>[],
+                      hiddenCount: snapshot?.hiddenDealerCardCount ?? 0,
+                      compact: compact,
+                    ),
+                  ),
                   SizedBox(height: layout.controlSpacing),
                   Wrap(
                     alignment: WrapAlignment.center,
@@ -57,7 +78,24 @@ class BlackjackTableScreen extends StatelessWidget {
                     ],
                   ),
                   SizedBox(height: layout.controlSpacing),
-                  area('Player', 'No cards dealt'),
+                  area(
+                    'Player',
+                    viewerSeats.isEmpty ||
+                            viewerSeats.every((seat) => seat.hands.isEmpty)
+                        ? const Text('No cards dealt')
+                        : Column(
+                            children: [
+                              for (final seat in viewerSeats)
+                                for (final hand in seat.hands) ...[
+                                  BlackjackCardRow(
+                                    cards: hand.cards,
+                                    compact: compact,
+                                  ),
+                                  SizedBox(height: layout.controlSpacing),
+                                ],
+                            ],
+                          ),
+                  ),
                   SizedBox(height: layout.controlSpacing),
                   const Text('Game setup and dealing are coming next.'),
                 ],
