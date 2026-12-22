@@ -98,7 +98,7 @@ class TableProjection {
     }
     final funded = session.currentRound;
     final round = funded?.round;
-    final ledger = funded == null ? null : funded.wagers;
+    final ledger = funded?.wagers;
     final dealer = round?.publicDealerCards ?? const <PlayingCard>[];
     final hiddenCount = round == null ? 0 : round.dealerCards.length - dealer.length;
     final active = round?.activeSeat?.seatId;
