@@ -28,5 +28,6 @@ export 'src/host_disconnect_expiry.dart';
 export 'src/host_round_cleanup.dart';
 export 'src/host_final_insolvency.dart';
 export 'src/host_game_loop.dart';
+export 'src/lan_host.dart';
 export 'src/ai_player.dart';
 export 'src/ai_profiles.dart';
