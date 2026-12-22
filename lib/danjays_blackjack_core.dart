@@ -16,5 +16,6 @@ export 'src/reconnection_grace.dart';
 export 'src/session_events.dart';
 export 'src/table_projection.dart';
 export 'src/player_session.dart';
+export 'src/host_command_gateway.dart';
 export 'src/ai_player.dart';
 export 'src/ai_profiles.dart';
