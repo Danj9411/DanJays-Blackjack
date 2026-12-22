@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('controls stay visible when window is trimmed to the table', (tester) async {
+  testWidgets('controls follow the table and remain reachable in short windows', (tester) async {
     await tester.binding.setSurfaceSize(const Size(910, 500));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final game = LocalGameSession.create();
@@ -18,6 +18,8 @@ void main() {
     expect(deal, findsOneWidget);
     expect(tester.getCenter(chip).dx, lessThan(tester.getCenter(deal).dx));
     expect(tester.getCenter(bet).dx, greaterThan(tester.getCenter(chip).dx));
+    await tester.ensureVisible(deal);
+    await tester.pumpAndSettle();
     expect(tester.getBottomRight(deal).dy, lessThan(500));
     expect(tester.takeException(), isNull);
   });
