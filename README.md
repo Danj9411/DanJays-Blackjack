@@ -13,8 +13,9 @@ Pure Dart Blackjack engine and shared-pool economy. **Core gameplay and financia
 - Transactional shoe, dealer draw, round/gameplay and financial ledger rollback. Funded actions and insurance decisions coordinate game and wager rollback; failed funded-round startup releases the betting window.
 - Independent command/state gate and executor scaffolding (not yet a complete network-facing session protocol).
 - **Session lifecycle:** `BlackjackSession` manages one funded round at a time, returns discards and applies boundary reshuffles, and allows subsequent rounds.
-- **Betting and readiness first slice:** `openBetting(playerIds)`, `submitBet(playerId, units)`, `markReady(playerId)`, `unready(playerId)` and `cancelBetting()`. Bets are proposals until everyone is ready; the final ready action attempts to start a funded round through the existing protected ledger. If startup fails, the window remains open and the last ready flag is undone. This is an engine API, not a multiplayer UI.
-- Dart regression tests for gameplay, card identity, economy, settlement, rollback, lifecycle and betting readiness.
+- **Betting and readiness:** `openBetting(playerIds, timeout: ...)`, `submitBet(playerId, units)`, `markReady(playerId)`, `unready(playerId)` and `cancelBetting()`. Bets are proposals until everyone is ready; the final ready action attempts to start a funded round through the existing protected ledger. If startup fails, the window remains open and the last ready flag is undone.
+- **Optional betting deadline:** `expireBetting()` processes an expired window without charging anyone or auto-readying players. The host must poll it when idle; player bet/ready actions also reject an expired window. `SessionPhase` is a read-only lifecycle projection, not an event journal.
+- Dart regression tests for gameplay, card identity, economy, settlement, rollback, lifecycle, betting readiness and deadlines.
 
 ## Run locally
 
@@ -39,8 +40,8 @@ The example is an engine demonstration, not a complete console game. The console
 
 ## Next work
 
-1. Expand lifecycle orchestration: betting timers and readiness policies, side-bet decision windows, dealer-peek policy, and explicit transition events.
-2. Add full session command routing, revision checks, safe per-seat state projections and disconnect/reconnect handling.
+1. Explicit transition events and readiness/timeout policy refinements; side-bet decision windows and dealer-peek policy.
+2. Full session command routing, revision checks, safe per-seat state projections and disconnect/reconnect handling.
 3. AI strategy, multiplayer transport and host management.
 4. Flutter presentation layer after the engine/session boundaries are ready.
 5. Resolve remaining game-design policies, including split aces and surrender timing.

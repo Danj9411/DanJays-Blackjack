@@ -4,19 +4,28 @@ import 'funded_round.dart';
 import 'round.dart';
 import 'shoe.dart';
 
+enum SessionPhase {
+  idle, betting, roundActive, insuranceDecision, playerTurns,
+  settlementPending, roundSettled,
+}
+
 /// Coordinates betting readiness and transitions between funded rounds.
 /// Player actions and insurance remain on [FundedRound].
 class BlackjackSession {
   final PoolLedger pool;
   final Shoe shoe;
   final RulesConfig config;
+  final DateTime Function() _clock;
   FundedRound? _current;
   int _completedRounds = 0;
   List<String>? _bettingPlayers;
+  DateTime? _bettingDeadline;
   final Map<String, int> _bets = {};
   final Set<String> _ready = {};
 
-  BlackjackSession(this.pool, this.shoe, {this.config = const RulesConfig()}) {
+  BlackjackSession(this.pool, this.shoe,
+      {this.config = const RulesConfig(), DateTime Function()? clock})
+      : _clock = clock ?? DateTime.now {
     config.validate();
     if (shoe.configuredDecks != null && shoe.configuredDecks != config.decks) {
       throw ArgumentError('Shoe deck count does not match rules configuration');
@@ -26,15 +35,35 @@ class BlackjackSession {
   FundedRound? get currentRound => _current;
   int get completedRounds => _completedRounds;
   bool get isBettingOpen => _bettingPlayers != null;
+  DateTime? get bettingDeadline => _bettingDeadline;
   List<String> get bettingPlayers => List.unmodifiable(_bettingPlayers ?? const <String>[]);
   Map<String, int> get submittedBets => Map.unmodifiable(_bets);
   Set<String> get readyPlayers => Set.unmodifiable(_ready);
 
-  /// Open a decision window for these seated pool members. No funds are moved
-  /// until all participants have submitted bets and marked themselves ready.
-  void openBetting(List<String> playerIds) {
+  /// A read-only projection of the current lifecycle state. Calling this
+  /// getter never advances time or mutates a round.
+  SessionPhase get phase {
+    if (isBettingOpen) return SessionPhase.betting;
+    final funded = _current;
+    if (funded == null) return SessionPhase.idle;
+    if (funded.isSettlementPending) return SessionPhase.settlementPending;
+    if (funded.isSettled) return SessionPhase.roundSettled;
+    return switch (funded.round.phase) {
+      RoundPhase.insuranceDecision => SessionPhase.insuranceDecision,
+      RoundPhase.playerTurns => SessionPhase.playerTurns,
+      _ => SessionPhase.roundActive,
+    };
+  }
+
+  /// Optional deadline. On timeout, the entire uncommitted betting window
+  /// is cancelled, with no wagers charged and no automatic ready decisions.
+  /// The host must call [expireBetting] to process idle timeouts.
+  void openBetting(List<String> playerIds, {Duration? timeout}) {
     if (_current != null || isBettingOpen) {
       throw StateError('A round or betting window is already active');
+    }
+    if (timeout != null && timeout <= Duration.zero) {
+      throw ArgumentError.value(timeout, 'timeout');
     }
     if (playerIds.isEmpty || playerIds.length > config.maxSeats ||
         playerIds.any((id) => id.isEmpty) ||
@@ -49,8 +78,20 @@ class BlackjackSession {
       throw ArgumentError('Tables with more than two players require two decks');
     }
     _bettingPlayers = List.unmodifiable(playerIds);
+    _bettingDeadline = timeout == null ? null : _clock().add(timeout);
     _bets.clear();
     _ready.clear();
+  }
+
+  /// Poll the optional deadline. Returns true only when an open window was
+  /// expired and cancelled. Does not touch an active funded round.
+  bool expireBetting() {
+    final deadline = _bettingDeadline;
+    if (!isBettingOpen || deadline == null || _clock().isBefore(deadline)) {
+      return false;
+    }
+    cancelBetting();
+    return true;
   }
 
   /// A bet may be changed until its player is ready. This is a reservation,
@@ -88,6 +129,7 @@ class BlackjackSession {
       ];
       final funded = _startFundedRound(seats, Map<String, int>.of(_bets));
       _bettingPlayers = null;
+      _bettingDeadline = null;
       _bets.clear();
       _ready.clear();
       return funded;
@@ -107,13 +149,14 @@ class BlackjackSession {
   void cancelBetting() {
     if (!isBettingOpen) throw StateError('No betting window is open');
     _bettingPlayers = null;
+    _bettingDeadline = null;
     _bets.clear();
     _ready.clear();
   }
 
   void _requireBettingPlayer(String playerId) {
-    if (_bettingPlayers?.contains(playerId) != true) {
-      throw StateError('Player is not in the active betting window');
+    if (expireBetting() || _bettingPlayers?.contains(playerId) != true) {
+      throw StateError('Player is not in an active betting window');
     }
   }
 
