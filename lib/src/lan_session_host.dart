@@ -8,6 +8,7 @@ import 'host_session_coordinator.dart';
 import 'insurance_settlement.dart';
 import 'lan_host.dart';
 import 'lan_invites.dart';
+import 'lan_reconnect_policy.dart';
 import 'rules.dart';
 import 'table_projection.dart';
 
@@ -20,11 +21,13 @@ class LanSessionHost {
     LanInvites? invites,
     HostSessionCommands? commands,
     bool autoAdvanceRounds = false,
+    LanReconnectPolicy? reconnectPolicy,
   }) {
     final coordinator = commands ?? HostSessionCommands(session);
     if (!identical(coordinator.session, session)) {
       throw ArgumentError('Commands must belong to this session');
     }
+    final reconnect = reconnectPolicy ?? LanReconnectPolicy();
     final advance = autoAdvanceRounds
         ? HostAutoRoundAdvance(session,
             HostSessionCoordinator(session, revisions: coordinator.revisions))
@@ -33,6 +36,8 @@ class LanSessionHost {
       address: address,
       port: port,
       invites: invites,
+      admitPlayer: reconnect.accept,
+      playerDisconnected: reconnect.disconnected,
       tableForPlayer: (playerId) => TableProjection.forPlayer(session, playerId),
       currentRevision: () => coordinator.revision,
       afterAcceptedCommand: advance == null ? null : () {

@@ -32,5 +32,6 @@ export 'src/host_auto_round_advance.dart';
 export 'src/lan_host.dart';
 export 'src/lan_invites.dart';
 export 'src/lan_session_host.dart';
+export 'src/lan_reconnect_policy.dart';
 export 'src/ai_player.dart';
 export 'src/ai_profiles.dart';

@@ -14,13 +14,15 @@ class LanHost {
   final Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitAction;
   final Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitSessionCommand;
   final void Function()? afterAcceptedCommand;
+  final bool Function(String playerId)? admitPlayer;
+  final void Function(String playerId)? playerDisconnected;
   final Set<Socket> _clients = {};
   final Map<Socket, String> _seats = {};
   bool _closed = false;
 
   LanHost._(this._server, this.invites, this.tableForPlayer,
       this.currentRevision, this.submitAction, this.submitSessionCommand,
-      this.afterAcceptedCommand) {
+      this.afterAcceptedCommand, this.admitPlayer, this.playerDisconnected) {
     _server.listen(_accept);
   }
 
@@ -38,13 +40,16 @@ class LanHost {
     Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitAction,
     Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitSessionCommand,
     void Function()? afterAcceptedCommand,
+    bool Function(String playerId)? admitPlayer,
+    void Function(String playerId)? playerDisconnected,
   }) async {
     if (port < 0 || port > 65535) {
       throw ArgumentError.value(port, 'port');
     }
     final server = await ServerSocket.bind(address ?? InternetAddress.loopbackIPv4, port);
     return LanHost._(server, invites ?? LanInvites(), tableForPlayer,
-        currentRevision, submitAction, submitSessionCommand, afterAcceptedCommand);
+        currentRevision, submitAction, submitSessionCommand,
+        afterAcceptedCommand, admitPlayer, playerDisconnected);
   }
 
   void _accept(Socket socket) {
@@ -73,7 +78,8 @@ class LanHost {
               reply = {'type': 'error', 'message': 'Already joined'};
             } else {
               final playerId = invites.redeem(request['invite'] as String);
-              if (playerId == null || _seats.containsValue(playerId)) {
+              if (playerId == null || _seats.containsValue(playerId) ||
+                  (admitPlayer != null && !admitPlayer!(playerId))) {
                 reply = {'type': 'error', 'message': 'Invalid invitation'};
               } else {
                 _seats[socket] = playerId;
@@ -145,7 +151,10 @@ class LanHost {
       onError: (Object _) => socket.destroy(),
       onDone: () {
         _clients.remove(socket);
-        _seats.remove(socket);
+        final playerId = _seats.remove(socket);
+        if (!_closed && playerId != null) {
+          playerDisconnected?.call(playerId);
+        }
       },
       cancelOnError: true,
     );
