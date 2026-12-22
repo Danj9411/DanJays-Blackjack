@@ -32,7 +32,9 @@ class HostSettlementRecovery {
   bool isApprovedForCurrentPlan(String playerId) {
     _checkPlayer(playerId);
     if (_completed || !fundedRound.isSettlementPending ||
-        fundedRound.settlementShortfallUnits <= 0) return false;
+        fundedRound.settlementShortfallUnits <= 0) {
+      return false;
+    }
     final current = plan;
     return current.isFundable &&
         statusFor(playerId) == SettlementRecoveryStatus.active &&
