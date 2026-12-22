@@ -43,10 +43,14 @@ class LanManagedSessionHost {
         // an underfunded reserve or with an invalid table configuration.
         final pool = session.pool;
         if (pool.isClosed || pool.needsReplenishment || pool.isBetting ||
-            session.currentRound != null) return;
+            session.currentRound != null) {
+          return;
+        }
         final seats = pool.members.map((member) => member.id).toList();
         if (seats.isEmpty || seats.length > session.config.maxSeats ||
-            (seats.length > 2 && session.config.decks < 2)) return;
+            (seats.length > 2 && session.config.decks < 2)) {
+          return;
+        }
         coordinator.openBetting(seats);
       },
     );
