@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
-import 'package:danjays_blackjack_core/src/lan_session_host.dart';
 import 'package:test/test.dart';
 
 PlayingCard card(int id, Rank rank, Suit suit) => PlayingCard(id, rank, suit);
