@@ -29,11 +29,14 @@ class BlackjackTableScreen extends StatelessWidget {
     final ownSeats = snapshot?.seats.where((s) => s.playerId == viewerId).toList() ?? <SeatView>[];
     final hands = [for (final seat in ownSeats) ...seat.hands];
     final others = snapshot?.seats.where((s) => s.playerId != viewerId).toList() ?? <SeatView>[];
-    final otherHands = [for (final seat in others) ...seat.hands];
-    // Betting participants exist before round seats and cards are created.
-    final aiPresent = others.isNotEmpty ||
-        (snapshot?.bettingPlayers.any((id) => id != viewerId) ?? false);
-    final aiActive = snapshot?.activePlayerId != null && snapshot!.activePlayerId != viewerId;
+
+    // Betting participants are known before their round hands exist.
+    // Keep one seat per player ID instead of combining everyone into an AI seat.
+    final otherIds = <String>{
+      ...?snapshot?.bettingPlayers.where((id) => id != viewerId),
+      for (final seat in others) seat.playerId,
+    }.toList();
+    const otherPositions = <int>[3, 1, 2, 5, 6, 7];
 
     Widget area(String heading, Widget contents) => Container(
       width: double.infinity, padding: EdgeInsets.all(layout.contentPadding),
@@ -44,6 +47,65 @@ class BlackjackTableScreen extends StatelessWidget {
         SizedBox(height: layout.controlSpacing), contents,
       ]),
     );
+
+    final localSeat = CasinoSeat(label: 'Player', kind: 'You',
+      width: hands.length > 1 ? (compact ? 320 : 480) : (compact ? 220 : 270),
+      active: activeHandId != null,
+      child: hands.isEmpty ? const Text('No cards dealt') : Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.start,
+        spacing: 8, runSpacing: 8,
+        children: [for (var i = 0; i < hands.length; i++)
+          Container(key: ValueKey('hand-${hands[i].handId}'),
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(border: Border.all(
+              color: activeHandId == hands[i].handId ? gold : const Color(0x55777777),
+              width: activeHandId == hands[i].handId ? 3 : 1),
+              borderRadius: BorderRadius.circular(10)),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('Hand ${i + 1}${hands[i].wagerUnits == null ? '' : ' ${money(hands[i].wagerUnits!)}'}${activeHandId == hands[i].handId ? ' - YOUR TURN' : ''}',
+                style: TextStyle(color: gold)),
+              const SizedBox(height: 6),
+              BlackjackCardRow(cards: hands[i].cards, compact: true),
+              if (hands[i].total != null)
+                Text('Total: ${hands[i].total}${hands[i].isSoft ? ' (soft)' : ''}',
+                  key: ValueKey('hand-total-${hands[i].handId}'),
+                  style: TextStyle(color: gold)),
+              if (hands[i].settledOutcome != null && hands[i].netResultUnits != null)
+                HandResultLabel(outcome: hands[i].settledOutcome!,
+                  netUnits: hands[i].netResultUnits!)
+              else if (hands[i].surrendered)
+                const Text('Surrendered')
+              else if (hands[i].doubled)
+                const Text('Doubled down'),
+            ]),
+          ),
+        ],
+      ),
+    );
+
+    final assignments = <SeatAssignment>[
+      SeatAssignment(position: 4, occupant: localSeat),
+      for (var i = 0; i < otherIds.length && i < otherPositions.length; i++)
+        SeatAssignment(position: otherPositions[i], occupant: CasinoSeat(
+          label: 'Seat ${otherPositions[i]}',
+          kind: i == 0 ? 'AI player' : 'Player',
+          active: snapshot?.activePlayerId == otherIds[i],
+          width: others.where((seat) => seat.playerId == otherIds[i])
+                  .any((seat) => seat.hands.isNotEmpty) ? 190 : 82,
+          child: Builder(builder: (context) {
+            final participantHands = [
+              for (final seat in others.where((s) => s.playerId == otherIds[i]))
+                ...seat.hands,
+            ];
+            return participantHands.isEmpty
+              ? const Text('Waiting to deal', textAlign: TextAlign.center)
+              : Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6,
+                  children: [for (final hand in participantHands)
+                    BlackjackCardRow(cards: hand.cards, compact: true)]);
+          }),
+        )),
+    ];
 
     return Scaffold(
       backgroundColor: CasinoPalette.classicGreen.tableBackground,
@@ -78,49 +140,8 @@ class BlackjackTableScreen extends StatelessWidget {
               TableStatusPanel(view: snapshot),
               SizedBox(height: layout.controlSpacing),
             ],
-            CrescentSeating(
-              aiPresent: aiPresent, aiActive: aiActive,
-              aiCards: otherHands.isEmpty ? null : Wrap(
-                alignment: WrapAlignment.center, spacing: 6, runSpacing: 6,
-                children: [for (final hand in otherHands)
-                  BlackjackCardRow(cards: hand.cards, compact: true)],
-              ),
-              player: CasinoSeat(label: 'Player', kind: 'You',
-                width: hands.length > 1 ? (compact ? 320 : 480) : (compact ? 220 : 270),
-                active: activeHandId != null,
-                child: hands.isEmpty ? const Text('No cards dealt') : Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.start,
-                  spacing: 8, runSpacing: 8,
-                  children: [for (var i = 0; i < hands.length; i++)
-                    Container(key: ValueKey('hand-${hands[i].handId}'),
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(border: Border.all(
-                        color: activeHandId == hands[i].handId ? gold : const Color(0x55777777),
-                        width: activeHandId == hands[i].handId ? 3 : 1),
-                        borderRadius: BorderRadius.circular(10)),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text('Hand ${i + 1}${hands[i].wagerUnits == null ? '' : ' ${money(hands[i].wagerUnits!)}'}${activeHandId == hands[i].handId ? ' - YOUR TURN' : ''}',
-                          style: TextStyle(color: gold)),
-                        const SizedBox(height: 6),
-                        BlackjackCardRow(cards: hands[i].cards, compact: true),
-                        if (hands[i].total != null)
-                          Text('Total: ${hands[i].total}${hands[i].isSoft ? ' (soft)' : ''}',
-                            key: ValueKey('hand-total-${hands[i].handId}'),
-                            style: TextStyle(color: gold)),
-                        if (hands[i].settledOutcome != null && hands[i].netResultUnits != null)
-                          HandResultLabel(outcome: hands[i].settledOutcome!,
-                            netUnits: hands[i].netResultUnits!)
-                        else if (hands[i].surrendered)
-                          const Text('Surrendered')
-                        else if (hands[i].doubled)
-                          const Text('Doubled down'),
-                      ]),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            CrescentSeating(player: localSeat, aiPresent: otherIds.isNotEmpty,
+              assignments: assignments),
             SizedBox(height: layout.controlSpacing),
             Text(snapshot == null ? 'Your Bankroll: Not started'
                 : 'Your Bankroll: ${money(snapshot.viewerBalanceUnits)}',
