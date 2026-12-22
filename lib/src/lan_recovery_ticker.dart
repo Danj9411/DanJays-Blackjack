@@ -9,12 +9,14 @@ class LanRecoveryTicker {
   final Duration interval;
   final void Function()? afterRoundClosed;
   final bool Function()? settleApproved;
+  final void Function()? driveAi;
   Timer? _timer;
 
   LanRecoveryTicker(this.recovery, {
     this.interval = const Duration(seconds: 1),
     this.afterRoundClosed,
     this.settleApproved,
+    this.driveAi,
   }) {
     if (interval <= Duration.zero) {
       throw ArgumentError.value(interval, 'interval', 'Must be positive');
@@ -23,14 +25,15 @@ class LanRecoveryTicker {
 
   bool get isRunning => _timer?.isActive ?? false;
 
-  /// First enforce deadlines, then settle only if the host recovery controller
-  /// already has every required approval. Finally clean up completed rounds.
+  /// Enforce deadlines, advance bots, settle approved funding, and clean up.
   void tick() {
     recovery.poll();
+    driveAi?.call();
     settleApproved?.call();
     final closed = recovery.finishIfReady();
     if (closed != null) {
       afterRoundClosed?.call();
+      driveAi?.call();
     }
   }
 
