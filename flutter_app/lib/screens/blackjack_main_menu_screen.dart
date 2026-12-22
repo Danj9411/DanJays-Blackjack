@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../layout/table_layout.dart';
 import '../theme/casino_theme.dart';
+import 'blackjack_table_screen.dart';
 
 /// Navigation shell only. Game creation and LAN actions arrive in later phases.
 class BlackjackMainMenuScreen extends StatelessWidget {
@@ -56,7 +57,13 @@ class BlackjackMainMenuScreen extends StatelessWidget {
                       foregroundColor: darkText,
                       padding: buttonPadding,
                     ),
-                    onPressed: () => showNotReady('Local Game'),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const BlackjackTableScreen(),
+                        ),
+                      );
+                    },
                     child: const Text('Local Game'),
                   ),
                   SizedBox(height: layout.controlSpacing),

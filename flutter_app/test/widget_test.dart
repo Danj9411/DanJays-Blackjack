@@ -20,14 +20,17 @@ void main() {
     expect(find.text('Settings'), findsOneWidget);
   });
 
-  testWidgets('local game shows a placeholder without starting gameplay', (tester) async {
+  testWidgets('local game opens an empty table without invented game data', (tester) async {
     await tester.pumpWidget(const DanJaysBlackjackApp());
     await tester.tap(find.widgetWithText(FilledButton, 'Play Blackjack'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Local Game'));
-    await tester.pump();
-    expect(find.text('Local Game coming in a future milestone'), findsOneWidget);
-    expect(find.text('Main Menu'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Local Blackjack Table'), findsOneWidget);
+    expect(find.text('Dealer'), findsOneWidget);
+    expect(find.text('Player'), findsOneWidget);
+    expect(find.text('Shared Pot: Not started'), findsOneWidget);
+    expect(find.text('Bankroll: Not started'), findsOneWidget);
   });
 
   testWidgets('back button returns to welcome screen', (tester) async {
