@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'round_results_builder.dart';
+import 'insurance_prompt.dart';
 
 // Standalone local playtest. The original console prototype remains unchanged.
 String money(int units) => '\$${(units / 4).toStringAsFixed(2)}';
@@ -193,16 +194,12 @@ void main() {
             print('Each contributed ${money(each)}.');
           }
         case SessionPhase.insuranceDecision:
-          final choice = prompt('Insurance: none / insurance / evenMoney');
+          final choices = availableInsuranceChoices(session, 'you');
+          final choice = prompt(insurancePrompt(choices));
           if (choice == 'quit') return;
-          final selected = switch (choice) {
-            'none' => InsuranceChoice.none,
-            'insurance' => InsuranceChoice.insurance,
-            'evenmoney' => InsuranceChoice.evenMoney,
-            _ => null,
-          };
+          final selected = parseInsuranceChoice(choice, choices);
           if (selected == null) {
-            print('Unknown insurance choice.');
+            print('Not an available insurance choice.');
           } else {
             session.chooseInsurance('you', selected);
           }
