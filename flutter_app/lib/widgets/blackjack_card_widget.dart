@@ -8,8 +8,9 @@ import '../theme/casino_theme.dart';
 /// Only [CardFace] is accepted, never a shoe [PlayingCard]. Hidden cards are
 /// created without a face, matching TableView.hiddenDealerCardCount.
 class BlackjackCardWidget extends StatelessWidget {
-  const BlackjackCardWidget.face(this.face, {super.key, this.compact = false})
-      : faceDown = false;
+  const BlackjackCardWidget.face(CardFace card, {super.key, this.compact = false})
+      : face = card,
+        faceDown = false;
 
   const BlackjackCardWidget.back({super.key, this.compact = false})
       : face = null,
