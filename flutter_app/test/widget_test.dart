@@ -20,7 +20,7 @@ void main() {
     expect(find.text('Settings'), findsOneWidget);
   });
 
-  testWidgets('local game opens an empty table without invented game data', (tester) async {
+  testWidgets('local game shows backend balances before any cards are dealt', (tester) async {
     await tester.pumpWidget(const DanJaysBlackjackApp());
     await tester.tap(find.widgetWithText(FilledButton, 'Play Blackjack'));
     await tester.pumpAndSettle();
@@ -29,8 +29,9 @@ void main() {
     expect(find.text('Local Blackjack Table'), findsOneWidget);
     expect(find.text('Dealer'), findsOneWidget);
     expect(find.text('Player'), findsOneWidget);
-    expect(find.text('Shared Pot: Not started'), findsOneWidget);
-    expect(find.text('Bankroll: Not started'), findsOneWidget);
+    expect(find.text('Shared Pot: \$5.00'), findsOneWidget);
+    expect(find.text('Bankroll: \$997.50'), findsOneWidget);
+    expect(find.text('No cards dealt'), findsNWidgets(2));
   });
 
   testWidgets('back button returns to welcome screen', (tester) async {
