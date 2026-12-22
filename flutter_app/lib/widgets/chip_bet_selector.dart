@@ -5,12 +5,13 @@ import '../theme/casino_theme.dart';
 class ChipBetSelector extends StatelessWidget {
   const ChipBetSelector({super.key, required this.smallestChipUnits,
     required this.onChipSelected, required this.onClear, this.onRepeat,
-    this.squareLayout = true});
+    this.squareLayout = true, this.showManagement = true});
   final int smallestChipUnits;
   final ValueChanged<int> onChipSelected;
   final VoidCallback onClear;
   final VoidCallback? onRepeat;
   final bool squareLayout;
+  final bool showManagement;
   static String money(int units) => '\$${(units / 4).toStringAsFixed(2)}';
 
   @override
@@ -38,18 +39,20 @@ class ChipBetSelector extends StatelessWidget {
                 style: TextStyle(fontSize: squareLayout ? 11 : null)),
             ),
           ])),
-      const SizedBox(height: 4),
-      Wrap(alignment: WrapAlignment.center, spacing: squareLayout ? 2 : 10,
-        children: [
-          TextButton(onPressed: onClear,
-            style: squareLayout ? TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 3)) : null,
-            child: const Text('Clear Bet')),
-          TextButton(onPressed: onRepeat,
-            style: squareLayout ? TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 3)) : null,
-            child: const Text('Repeat Bet')),
-        ]),
+      if (showManagement) ...[
+        const SizedBox(height: 4),
+        Wrap(alignment: WrapAlignment.center, spacing: squareLayout ? 2 : 10,
+          children: [
+            TextButton(onPressed: onClear,
+              style: squareLayout ? TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 3)) : null,
+              child: const Text('Clear Bet')),
+            TextButton(onPressed: onRepeat,
+              style: squareLayout ? TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 3)) : null,
+              child: const Text('Repeat Bet')),
+          ]),
+      ],
     ]);
   }
 }
