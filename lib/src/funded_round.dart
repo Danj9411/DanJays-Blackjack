@@ -3,30 +3,36 @@ import 'insurance_settlement.dart';
 import 'round.dart';
 import 'round_settlement.dart';
 import 'rules.dart';
+import 'side_bets.dart';
 import 'wager_ledger.dart';
 
-/// Coordinates gameplay, wagers and an optional insurance decision window.
+/// Coordinates gameplay, side bets, insurance and funded settlement.
 class FundedRound {
   final PoolLedger pool;
   final BlackjackRound round;
   final Map<String, int> stakes;
-
-  /// Enables the new post-payout reserve rule. Kept opt-in until the new
-  /// side-bet and contribution-pause lifecycle can service reserve shortfalls.
-  /// Existing main-hand-only rounds retain their previous settlement contract.
+  final Map<String, int> sideStakes;
+  final SideBetRule sideBetRule;
   final bool enforceSettlementReserve;
   int get _settlementReserveUnits =>
-      enforceSettlementReserve ? pool.reserveUnits : 0;
+      (enforceSettlementReserve || sideStakes.isNotEmpty) ? pool.reserveUnits : 0;
 
   final Map<String, InsuranceChoice> _choices = {};
   WagerLedger? _wagers;
   List<WagerResult>? _pendingResults;
+  List<WagerResult>? _pendingSideResults;
+  final Map<String, bool> _sideWins = {};
+  bool _sideBetsSettled = false;
   bool _settled = false;
   bool _insuranceOffered = false;
 
   FundedRound(this.pool, this.round, Map<String, int> stakes,
-      {this.enforceSettlementReserve = false})
-      : stakes = Map.unmodifiable(stakes);
+      {this.enforceSettlementReserve = false,
+      Map<String, int> sideStakes = const {},
+      SideBetRule? sideBetRule})
+      : stakes = Map.unmodifiable(stakes),
+        sideStakes = Map.unmodifiable(sideStakes),
+        sideBetRule = sideBetRule ?? ThreeCardCombinationSideBet();
 
   WagerLedger get wagers {
     final value = _wagers;
@@ -35,10 +41,23 @@ class FundedRound {
   }
 
   bool get isSettled => _settled;
-  bool get isSettlementPending => _pendingResults != null;
-  int get settlementShortfallUnits => _pendingResults == null
-      ? 0 : wagers.requiredSettlementTopUpUnits(_pendingResults!,
-          reserveUnits: _settlementReserveUnits);
+  bool get areSideBetsSettled => _sideBetsSettled;
+  Map<String, bool> get sideBetWins => Map.unmodifiable(_sideWins);
+  bool get isSideBetSettlementPending => _pendingSideResults != null;
+  bool get isSettlementPending =>
+      _pendingSideResults != null || _pendingResults != null;
+
+  int get settlementShortfallUnits {
+    final sides = _pendingSideResults;
+    if (sides != null) {
+      return wagers.requiredSettlementTopUpUnits(sides,
+          reserveUnits: _settlementReserveUnits, allowPartial: true);
+    }
+    final mains = _pendingResults;
+    return mains == null ? 0 : wagers.requiredSettlementTopUpUnits(mains,
+        reserveUnits: _settlementReserveUnits);
+  }
+
   int get settlementContributionPerMemberUnits {
     final shortfall = settlementShortfallUnits;
     if (shortfall == 0) return 0;
@@ -53,7 +72,18 @@ class FundedRound {
     wagers.addFunds(playerId, units);
   }
 
+  /// Resolve the pending phase. Side-bet funding never releases main escrow.
+  /// If the main round has already finished, its settlement is checked next.
   int fundPendingSettlement() {
+    final sides = _pendingSideResults;
+    if (sides != null && !_settled) {
+      final each = wagers.transaction(() => wagers.settleWithEqualFunding(sides,
+          reserveUnits: _settlementReserveUnits, allowPartial: true));
+      _pendingSideResults = null;
+      _sideBetsSettled = true;
+      _settleIfFinished();
+      return each;
+    }
     final results = _pendingResults;
     if (results == null || _settled || round.phase != RoundPhase.finished) {
       throw StateError('No completed round awaiting settlement');
@@ -81,13 +111,17 @@ class FundedRound {
     }
     final ids = round.seats.map((s) => s.seatId).toSet();
     if (stakes.length != ids.length || !stakes.keys.toSet().containsAll(ids) ||
-        stakes.values.any((v) => v <= 0)) {
-      throw ArgumentError('Exactly one positive initial stake per seat required');
+        stakes.values.any((v) => v <= 0) ||
+        sideStakes.keys.any((id) => !ids.contains(id)) ||
+        sideStakes.values.any((v) => v < pool.minimumBetUnits)) {
+      throw ArgumentError('Invalid main or side wagers');
     }
     round.shoe.ensureAvailable(2 * (round.seats.length + 1));
     for (final seat in round.seats) {
-      final member = pool.members.where((m) => m.id == seat.seatId);
-      if (member.length != 1 || member.single.balanceUnits < stakes[seat.seatId]!) {
+      final id = seat.seatId;
+      final member = pool.members.where((m) => m.id == id);
+      if (member.length != 1 ||
+          member.single.balanceUnits < stakes[id]! + (sideStakes[id] ?? 0)) {
         throw StateError('Unfunded player stake');
       }
     }
@@ -95,26 +129,60 @@ class FundedRound {
     try {
       ledger.transaction(() => round.transaction(() {
         for (final seat in round.seats) {
-          ledger.place(seat.seatId, seat.hands.first.id, stakes[seat.seatId]!);
+          final id = seat.seatId;
+          ledger.place(id, seat.hands.first.id, stakes[id]!);
+          if (sideStakes.containsKey(id)) {
+            ledger.place(id, '$id-side-${sideBetRule.id}', sideStakes[id]!);
+          }
         }
         _wagers = ledger;
         round.start(offerInsurance: true);
         _insuranceOffered = isInsuranceDecision;
+        _resolveSideBets();
         _settleIfFinished();
       }));
     } catch (_) {
       _wagers = null;
       _insuranceOffered = false;
       _pendingResults = null;
+      _pendingSideResults = null;
+      _sideWins.clear();
+      _sideBetsSettled = false;
       _settled = false;
       pool.abortBetting(ledger);
       rethrow;
     }
   }
 
+  void _resolveSideBets() {
+    if (sideStakes.isEmpty) {
+      _sideBetsSettled = true;
+      return;
+    }
+    final upcard = round.dealerCards.first;
+    final results = <WagerResult>[];
+    for (final seat in round.seats) {
+      final id = seat.seatId;
+      if (!sideStakes.containsKey(id)) continue;
+      final won = sideBetRule.wins(seat.hands.first.cards, upcard);
+      _sideWins[id] = won;
+      results.add(WagerResult(id, '$id-side-${sideBetRule.id}',
+          won ? WagerOutcome.sideBetWin : WagerOutcome.loss));
+    }
+    if (wagers.requiredSettlementTopUpUnits(results,
+        reserveUnits: _settlementReserveUnits, allowPartial: true) > 0) {
+      _pendingSideResults = results;
+      return;
+    }
+    wagers.settleBatch(results,
+        reserveUnits: _settlementReserveUnits, allowPartial: true);
+    _sideBetsSettled = true;
+  }
+
   void chooseInsurance(String playerId, InsuranceChoice choice) {
-    if (!isInsuranceDecision || _wagers == null) {
-      throw StateError('No insurance decision pending');
+    if (!_sideBetsSettled || isSettlementPending ||
+        !isInsuranceDecision || _wagers == null) {
+      throw StateError('No insurance decision available');
     }
     if (!pendingInsurancePlayers.contains(playerId)) {
       throw StateError('Unknown player or insurance choice already recorded');
@@ -140,7 +208,8 @@ class FundedRound {
   }
 
   void act(String playerId, PlayerAction action) {
-    if (_settled || _wagers == null || round.activeSeat?.seatId != playerId ||
+    if (!_sideBetsSettled || isSettlementPending || _settled || _wagers == null ||
+        round.activeSeat?.seatId != playerId ||
         !round.allowedActions.contains(action)) {
       throw StateError('Illegal or unfunded action');
     }
@@ -177,7 +246,7 @@ class FundedRound {
   }
 
   void _settleIfFinished() {
-    if (_settled || round.phase != RoundPhase.finished) return;
+    if (!_sideBetsSettled || _settled || round.phase != RoundPhase.finished) return;
     final results = _insuranceOffered
         ? InsuranceSettlement.resultsForRound(round, wagers, _choices)
         : RoundSettlement.resultsForRound(round);
