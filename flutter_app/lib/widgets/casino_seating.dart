@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/casino_theme.dart';
 
-/// Cards sit directly on felt above a circular betting spot. The seat has
-/// no enclosing panel; the betting spot is the stable visual anchor.
 class CasinoSeat extends StatelessWidget {
   const CasinoSeat({super.key, required this.label, required this.kind,
     this.child, this.active = false, this.width = 82});
@@ -19,10 +17,7 @@ class CasinoSeat extends StatelessWidget {
       key: ValueKey('seat-$label'),
       width: width,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (child != null) ...[
-          child!,
-          const SizedBox(height: 5),
-        ],
+        if (child != null) ...[child!, const SizedBox(height: 5)],
         Container(
           key: ValueKey('betting-spot-$label'),
           width: 46, height: 46,
@@ -51,8 +46,6 @@ class SeatAssignment {
   final Widget occupant;
 }
 
-/// Desktop: fixed crescent. Compact: occupied seats in a horizontal lane,
-/// with empty seats in a separate lane for touch selection.
 class CrescentSeating extends StatelessWidget {
   const CrescentSeating({super.key, required this.player,
     required this.aiPresent, this.aiActive = false, this.aiCards,
@@ -131,9 +124,12 @@ class CrescentSeating extends StatelessWidget {
 
       const horizontal = <double>[0.0, 0.12, 0.25, 0.50, 0.75, 0.88, 1.0];
       const vertical = <double>[0.0, 0.20, 0.43, 0.57, 0.43, 0.20, 0.0];
-      const seatWidth = 180.0;
-      const seatHeight = 180.0;
-      const stageHeight = 500.0;
+      // Keep the proportions of the crescent while growing the cards and
+      // betting spots on larger monitors. Avoid changing the compact layout.
+      final scale = (availableWidth / 900).clamp(1.0, 1.6);
+      final seatWidth = 180.0 * scale;
+      final seatHeight = 180.0 * scale;
+      final stageHeight = 500.0 * scale;
       final travelWidth = availableWidth > seatWidth ? availableWidth - seatWidth : 0.0;
       return SizedBox(
         key: const ValueKey('casino-seats'),
@@ -148,7 +144,7 @@ class CrescentSeating extends StatelessWidget {
               width: seatWidth,
               height: seatHeight,
               child: FittedBox(
-                fit: BoxFit.scaleDown,
+                fit: BoxFit.contain,
                 alignment: Alignment.topCenter,
                 child: seats[i],
               ),
