@@ -20,7 +20,8 @@ void main() {
         card(n + 6, Rank.queen, Suit.hearts),
       ]);
     }
-    final session = BlackjackSession(pool, Shoe.ordered(cards));
+    final session = BlackjackSession(pool, Shoe.ordered(cards),
+        config: const RulesConfig(reshuffleThresholdPerSeat: 0));
     final commands = HostSessionCommands(session);
     session.openBetting(['alice', 'bot']);
     final managed = await LanManagedSessionHost.start(session,
