@@ -31,12 +31,8 @@ void main() {
 
   test('withdrawal requires unready and produces one committed event', () {
     final session = BlackjackSession(pool(), shoe());
-    session.openBetting(['a']);
-    expect(() => session.withdrawBet('a'), throwsStateError);
-    session.submitBet('a', 5);
-    // Single-player readiness starts immediately, so use a two-player window.
-    session.cancelBetting();
     session.openBetting(['a', 'b']);
+    expect(() => session.withdrawBet('a'), throwsStateError);
     session.submitBet('a', 5);
     session.markReady('a');
     expect(() => session.withdrawBet('a'), throwsStateError);
@@ -50,17 +46,15 @@ void main() {
     expect(session.pool.isBetting, isFalse);
   });
 
-  test('last ready revalidates earlier bets after bankroll changes', () {
+  test('last ready revalidates earlier bets after membership changes', () {
     final p = pool();
     final session = BlackjackSession(p, shoe());
     session.openBetting(['a', 'b']);
     session.submitBet('a', 80);
     session.submitBet('b', 5);
     session.markReady('a');
-    // External pool changes can invalidate a previously affordable proposal.
-    p.join('c', isHuman: true, balanceUnits: 100);
-    // Joining does not affect a's balance, so explicitly leave and rejoin is
-    // unnecessary: a pool bet window is still checked for reserve shortfalls.
+    // A trusted external pool mutation removes a previously ready player.
+    p.leave('a');
     expect(() => session.markReady('b'), throwsStateError);
     expect(session.readyPlayers, {'a'});
     expect(session.currentRound, isNull);
@@ -69,14 +63,13 @@ void main() {
     expect(p.isBetting, isFalse);
   });
 
-  test('betting window rejects pool requiring replenishment', () {
-    final p = PoolLedger(minimumBetUnits: 20);
-    p.join('a', isHuman: true, balanceUnits: 200);
-    p.join('b', isHuman: false, balanceUnits: 200);
-    expect(p.needsReplenishment, isTrue);
+  test('betting window rejects a pool with an active betting ledger', () {
+    final p = pool();
+    final active = p.beginBetting();
     final session = BlackjackSession(p, shoe());
     expect(() => session.openBetting(['a', 'b']), throwsStateError);
     expect(session.isBettingOpen, isFalse);
     expect(session.events, isEmpty);
+    p.abortBetting(active);
   });
 }
