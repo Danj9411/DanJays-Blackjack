@@ -6,7 +6,7 @@ import '../theme/casino_theme.dart';
 /// Occupant identities come from the player-specific table projection.
 class CasinoSeat extends StatelessWidget {
   const CasinoSeat({super.key, required this.label, required this.kind,
-    this.child, this.active = false, this.width = 112});
+    this.child, this.active = false, this.width = 82});
 
   final String label;
   final String kind;
@@ -20,7 +20,7 @@ class CasinoSeat extends StatelessWidget {
     return Container(
       key: ValueKey('seat-$label'),
       width: width,
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
         color: const Color(0xFF0C3022),
         border: Border.all(color: gold, width: active ? 3 : 1),
@@ -37,7 +37,7 @@ class CasinoSeat extends StatelessWidget {
   }
 }
 
-/// Seven *visual* positions, not an engine-enforced table capacity.
+/// Seven visual positions, not an engine-enforced table capacity.
 /// On wide screens the center seat sits forward on a shallow crescent;
 /// narrow screens wrap seats rather than clipping them.
 class CrescentSeating extends StatelessWidget {
