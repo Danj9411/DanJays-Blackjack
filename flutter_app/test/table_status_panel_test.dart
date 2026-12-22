@@ -12,7 +12,8 @@ void main() {
     expect(find.byKey(const ValueKey('main-wager')), findsNothing);
   });
 
-  test('settled phase does not invent a win or loss', () {
+  test('status labels cover active and settled rounds without inventing results', () {
+    expect(TableStatusPanel.phaseLabel(SessionPhase.roundActive), 'Round in progress');
     expect(TableStatusPanel.phaseLabel(SessionPhase.roundSettled), 'Round settled');
   });
 }

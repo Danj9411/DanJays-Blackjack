@@ -17,6 +17,8 @@ class TableStatusPanel extends StatelessWidget {
         return 'Preparing table';
       case SessionPhase.betting:
         return 'Place your bet';
+      case SessionPhase.roundActive:
+        return 'Round in progress';
       case SessionPhase.insuranceDecision:
         return 'Insurance decision';
       case SessionPhase.playerTurns:
