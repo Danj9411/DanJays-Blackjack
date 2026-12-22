@@ -1,8 +1,10 @@
 import 'dart:io';
 
 import 'blackjack_session.dart';
+import 'host_auto_round_advance.dart';
 import 'host_command_gateway.dart';
 import 'host_session_commands.dart';
+import 'host_session_coordinator.dart';
 import 'insurance_settlement.dart';
 import 'lan_host.dart';
 import 'lan_invites.dart';
@@ -17,17 +19,25 @@ class LanSessionHost {
     int port = 0,
     LanInvites? invites,
     HostSessionCommands? commands,
+    bool autoAdvanceRounds = false,
   }) {
     final coordinator = commands ?? HostSessionCommands(session);
     if (!identical(coordinator.session, session)) {
       throw ArgumentError('Commands must belong to this session');
     }
+    final advance = autoAdvanceRounds
+        ? HostAutoRoundAdvance(session,
+            HostSessionCoordinator(session, revisions: coordinator.revisions))
+        : null;
     return LanHost.start(
       address: address,
       port: port,
       invites: invites,
       tableForPlayer: (playerId) => TableProjection.forPlayer(session, playerId),
       currentRevision: () => coordinator.revision,
+      afterAcceptedCommand: advance == null ? null : () {
+        advance.advanceIfReady();
+      },
       submitAction: (playerId, request) {
         final moveName = request['move'] as String;
         final moves = PlayerAction.values.where((a) => a.name == moveName);

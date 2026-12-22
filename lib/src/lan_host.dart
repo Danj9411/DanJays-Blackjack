@@ -13,12 +13,14 @@ class LanHost {
   final int Function()? currentRevision;
   final Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitAction;
   final Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitSessionCommand;
+  final void Function()? afterAcceptedCommand;
   final Set<Socket> _clients = {};
   final Map<Socket, String> _seats = {};
   bool _closed = false;
 
   LanHost._(this._server, this.invites, this.tableForPlayer,
-      this.currentRevision, this.submitAction, this.submitSessionCommand) {
+      this.currentRevision, this.submitAction, this.submitSessionCommand,
+      this.afterAcceptedCommand) {
     _server.listen(_accept);
   }
 
@@ -35,13 +37,14 @@ class LanHost {
     int Function()? currentRevision,
     Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitAction,
     Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitSessionCommand,
+    void Function()? afterAcceptedCommand,
   }) async {
     if (port < 0 || port > 65535) {
       throw ArgumentError.value(port, 'port');
     }
     final server = await ServerSocket.bind(address ?? InternetAddress.loopbackIPv4, port);
     return LanHost._(server, invites ?? LanInvites(), tableForPlayer,
-        currentRevision, submitAction, submitSessionCommand);
+        currentRevision, submitAction, submitSessionCommand, afterAcceptedCommand);
   }
 
   void _accept(Socket socket) {
@@ -105,6 +108,9 @@ class LanHost {
               reply = {'type': 'error', 'message': 'Actions unavailable'};
             } else {
               reply = submitAction!(playerId, request);
+              if (reply['type'] == 'action_accepted') {
+                afterAcceptedCommand?.call();
+              }
             }
           } else if (request['type'] == 'session_command' &&
               (request.length == 4 || request.length == 5) &&
@@ -120,6 +126,9 @@ class LanHost {
               reply = {'type': 'error', 'message': 'Commands unavailable'};
             } else {
               reply = submitSessionCommand!(playerId, request);
+              if (reply['type'] == 'command_accepted') {
+                afterAcceptedCommand?.call();
+              }
             }
           } else {
             reply = {'type': 'error', 'message': 'Unsupported request'};
