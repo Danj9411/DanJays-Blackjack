@@ -42,7 +42,9 @@ class HostGameLoop {
 
   /// Enforce timers and mark expired players. No unapproved charges.
   void poll() {
-    if (_closedRound) return;
+    if (_closedRound) {
+      return;
+    }
     coordinator.poll();
     disconnectExpiry.poll();
     _syncRecovery();
@@ -57,10 +59,10 @@ class HostGameLoop {
     if (_recovery == null || _recovery!.isCompleted) {
       _recovery = HostSettlementRecovery(round);
     }
-    // A grace window may expire AFTER a recovery window was opened.
-    // Apply newly departed players to that same funding calculation.
     for (final entry in departures.pending.entries) {
-      if (_recovery!.pendingDepartureIds.contains(entry.key)) continue;
+      if (_recovery!.pendingDepartureIds.contains(entry.key)) {
+        continue;
+      }
       if (entry.value == DeferredDepartureReason.expiredDisconnect) {
         _recovery!.expireDisconnectedPlayer(entry.key);
       } else {
@@ -84,7 +86,9 @@ class HostGameLoop {
   /// Commits only a fully funded, approved plan.
   bool settleIfApproved() {
     final recovery = _syncRecovery();
-    if (recovery == null || !recovery.canCommit) return false;
+    if (recovery == null || !recovery.canCommit) {
+      return false;
+    }
     recovery.commit();
     session.observeRoundStatus();
     revisions.advance();
@@ -93,7 +97,9 @@ class HostGameLoop {
 
   /// Close and remove players only once every wager is settled.
   Map<String, int>? finishIfReady() {
-    if (_closedRound || session.phase != SessionPhase.roundSettled) return null;
+    if (_closedRound || session.phase != SessionPhase.roundSettled) {
+      return null;
+    }
     final shares = cleanup.finish();
     _closedRound = true;
     return shares;
