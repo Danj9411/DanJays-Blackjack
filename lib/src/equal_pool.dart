@@ -15,6 +15,7 @@ class PoolLedger {
   final List<PoolMember> _members = [];
   final List<PoolMember> _departedHumans = [];
   final Map<String, PoolMember> _inactiveHumans = {};
+  final Set<String> _forfeitedHumanIds = {};
   int _potUnits = 0;
   int _nextJoinOrder = 0;
   bool _closed = false;
@@ -31,6 +32,7 @@ class PoolLedger {
   List<PoolMember> get members => List.unmodifiable(_members);
   Map<String, int> get inactiveHumanBalances => Map.unmodifiable(
       {for (final entry in _inactiveHumans.entries) entry.key: entry.value.balanceUnits});
+  Set<String> get forfeitedHumanIds => Set.unmodifiable(_forfeitedHumanIds);
   bool get isClosed => _closed;
   bool get isBetting => _activeWagers != null;
   bool get needsReplenishment => _members.isNotEmpty && potUnits < reserveUnits;
@@ -125,9 +127,8 @@ class PoolLedger {
     return buyIn;
   }
 
-  /// Only call after all wagers settle. An expired disconnect gets its pot
-  /// share. Forfeit & Leave instead transfers ALL remaining bankroll to the
-  /// shared pot and returns no share. Both preserve the original identity.
+  /// Only call after all wagers settle. An expired disconnect receives their
+  /// pot share; Forfeit & Leave transfers remaining bankroll into the pot.
   int deactivateAfterSettlement(String id, {required bool forfeitAndLeave}) {
     _ensureIdle();
     final index = _members.indexWhere((m) => m.id == id);
@@ -138,6 +139,7 @@ class PoolLedger {
     if (forfeitAndLeave) {
       _potUnits += member.balanceUnits;
       member.balanceUnits = 0;
+      _forfeitedHumanIds.add(id);
       _inactiveHumans[id] = member;
       return 0;
     }
@@ -160,6 +162,7 @@ class PoolLedger {
     member.balanceUnits -= buyIn;
     _members.add(member);
     _potUnits += buyIn;
+    _forfeitedHumanIds.remove(id);
     return buyIn;
   }
 
@@ -189,8 +192,19 @@ class PoolLedger {
     return share;
   }
 
+  /// The final residual goes only to a human who did not forfeit.
+  /// If none is eligible, leave the game open and the funds untouched so the
+  /// host can record an unresolved balance rather than refund a forfeiture.
   String? close() {
     _ensureIdle();
+    final humans = [
+      ..._departedHumans,
+      ..._inactiveHumans.values.where((m) => !_forfeitedHumanIds.contains(m.id)),
+      ..._members.where((m) => m.isHuman),
+    ];
+    if (humans.isEmpty && _potUnits > 0 && _members.isEmpty) {
+      throw StateError('Unclaimed pot: no eligible human recipient');
+    }
     if (_members.isNotEmpty) {
       final share = _potUnits ~/ _members.length;
       for (final member in _members) {
@@ -198,8 +212,6 @@ class PoolLedger {
       }
       _potUnits -= share * _members.length;
     }
-    final humans = [..._departedHumans, ..._inactiveHumans.values,
-        ..._members.where((m) => m.isHuman)];
     humans.sort((a, b) {
       final byBalance = a.balanceUnits.compareTo(b.balanceUnits);
       return byBalance != 0 ? byBalance : a.joinOrder.compareTo(b.joinOrder);
