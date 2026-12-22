@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   testWidgets('compact cards overlap horizontally without wrapping', (tester) async {
     final cards = List<CardFace>.filled(7,
-      const CardFace(rank: Rank.two, suit: Suit.spades));
+      const CardFace(Rank.two, Suit.spades));
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
       child: BlackjackCardRow(cards: cards, compact: true),
     ))));
