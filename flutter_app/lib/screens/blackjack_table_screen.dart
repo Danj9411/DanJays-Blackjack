@@ -119,7 +119,9 @@ class BlackjackTableScreen extends StatelessWidget {
                     player: CasinoSeat(
                       label: 'Player',
                       kind: 'You',
-                      width: compact ? 220 : 270,
+                      // Multiple hands need space to remain side by side.
+                      // Compact-phone geometry will receive its own pass.
+                      width: hands.length > 1 ? (compact ? 320 : 480) : (compact ? 220 : 270),
                       active: activeHandId != null,
                       child: hands.isEmpty
                           ? const Text('No cards dealt')
