@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../local/bet_input_validator.dart';
 import '../local/chip_bet_model.dart';
 import '../local/local_game_session.dart';
+import '../theme/casino_theme.dart';
 import '../widgets/blackjack_action_button.dart';
 import '../widgets/chip_bet_selector.dart';
 import 'blackjack_table_screen.dart';
@@ -20,22 +21,13 @@ class LocalGameScreen extends StatefulWidget {
 }
 
 class _LocalGameScreenState extends State<LocalGameScreen> {
-  late final TextEditingController _bet;
-  String? _error;
+  int _betUnits = 0;
   int? _previousBetUnits;
-
-  @override
-  void initState() {
-    super.initState();
-    _bet = TextEditingController(
-      text: BlackjackTableScreen.money(widget.game.minimumBetUnits).substring(1),
-    );
-  }
+  String? _error;
 
   @override
   void dispose() {
     widget.game.cancelUnfundedBetting();
-    _bet.dispose();
     super.dispose();
   }
 
@@ -52,21 +44,14 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
 
   void _setBet(int units) {
     setState(() {
-      _bet.text = (units / 4).toStringAsFixed(2);
+      _betUnits = units;
       _error = null;
     });
   }
 
   void _addChip(int chipUnits) {
     final game = widget.game;
-    final current = BetInputValidator.validate(_bet.text,
-        minimumUnits: 0, maximumUnits: null,
-        affordableUnits: 4000000, smallestChipUnits: 1);
-    if (!current.isValid) {
-      setState(() => _error = 'Clear or correct the bet amount before adding chips.');
-      return;
-    }
-    final next = ChipBetModel.addChip(current.units!, chipUnits,
+    final next = ChipBetModel.addChip(_betUnits, chipUnits,
         affordableUnits: game.affordableBetUnits,
         maximumUnits: game.maximumBetUnits);
     if (next == null) {
@@ -91,7 +76,7 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
   void _placeBet() {
     final game = widget.game;
     final result = BetInputValidator.validate(
-      _bet.text,
+      (_betUnits / 4).toStringAsFixed(2),
       minimumUnits: game.minimumBetUnits,
       maximumUnits: game.maximumBetUnits,
       affordableUnits: game.affordableBetUnits,
@@ -105,6 +90,7 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
       game.betAndDeal(result.units!);
       setState(() {
         _previousBetUnits = result.units;
+        _betUnits = 0;
         _error = null;
       });
     } on StateError catch (error) {
@@ -118,33 +104,36 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
   Widget build(BuildContext context) {
     final game = widget.game;
     final view = game.playerView;
+    final gold = CasinoPalette.classicGreen.accent;
     final controls = <Widget>[];
 
     if (view.phase == SessionPhase.betting) {
-      controls.addAll([
-        ChipBetSelector(
-          smallestChipUnits: game.smallestChipUnits,
-          onChipSelected: _addChip,
-          onClear: () => _setBet(0),
-          onRepeat: _previousBetUnits == null ? null : _repeatBet,
-        ),
-        SizedBox(
-          width: 180,
-          child: TextField(
-            controller: _bet,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Bet amount'),
-            onSubmitted: (_) => _placeBet(),
-            onChanged: (_) {
-              if (_error != null) setState(() => _error = null);
-            },
+      controls.add(Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Text('Current Bet: ${BlackjackTableScreen.money(_betUnits)}',
+              key: const ValueKey('current-bet'),
+              style: TextStyle(color: gold, fontSize: 20, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          ChipBetSelector(
+            smallestChipUnits: game.smallestChipUnits,
+            onChipSelected: _addChip,
+            onClear: () => _setBet(0),
+            onRepeat: _previousBetUnits == null ? null : _repeatBet,
           ),
-        ),
-        FilledButton(
-          onPressed: _placeBet,
-          child: const Text('Place Bet & Deal'),
-        ),
-      ]);
+          const SizedBox(height: 10),
+          FilledButton(
+            onPressed: _placeBet,
+            style: FilledButton.styleFrom(
+              backgroundColor: gold,
+              foregroundColor: const Color(0xFF123526),
+              minimumSize: const Size(180, 44),
+            ),
+            child: const Text('Place Bet & Deal'),
+          ),
+        ],
+      ));
     } else if (game.awaitingHumanInsurance) {
       controls.addAll([
         const Text('Dealer shows an Ace. Choose insurance:'),
