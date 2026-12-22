@@ -2,48 +2,47 @@ import 'package:danjays_blackjack_app/widgets/blackjack_card_widget.dart';
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:playing_cards/playing_cards.dart' as deck;
 
 void main() {
-  testWidgets('face-up ace of hearts displays rank and suit', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
-      home: Scaffold(
-        body: BlackjackCardWidget.face(CardFace(Rank.ace, Suit.hearts)),
-      ),
-    ));
-    expect(find.text('A'), findsOneWidget);
-    expect(find.text('♥'), findsOneWidget);
+  testWidgets('ace of hearts renders with the correct public card identity', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(
+      body: BlackjackCardWidget.face(CardFace(Rank.ace, Suit.hearts)),
+    )));
     expect(find.bySemanticsLabel('ace of hearts'), findsOneWidget);
+    expect(find.byType(deck.PlayingCardView), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('face-down card never displays a rank or suit', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
-      home: Scaffold(body: BlackjackCardWidget.back()),
-    ));
+  testWidgets('face-down card never exposes rank or suit', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(
+      body: BlackjackCardWidget.back(),
+    )));
     expect(find.bySemanticsLabel('Face-down card'), findsOneWidget);
-    expect(find.text('A'), findsNothing);
-    expect(find.text('♥'), findsNothing);
+    expect(find.bySemanticsLabel('ace of spades'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
-  test('all ranks and suits have display labels', () {
+  test('all 52 rank and suit combinations map to distinct deck cards', () {
+    final mapped = <String>{};
     for (final rank in Rank.values) {
-      expect(BlackjackCardWidget.rankLabel(rank), isNotEmpty);
+      for (final suit in Suit.values) {
+        final value = BlackjackCardWidget.deckValue(rank);
+        final mappedSuit = BlackjackCardWidget.deckSuit(suit);
+        mapped.add('${mappedSuit.name}:${value.name}');
+      }
     }
-    for (final suit in Suit.values) {
-      expect(BlackjackCardWidget.suitSymbol(suit), isNotEmpty);
-    }
+    expect(mapped.length, 52);
+    expect(BlackjackCardWidget.deckValue(Rank.ace), deck.CardValue.ace);
+    expect(BlackjackCardWidget.deckSuit(Suit.hearts), deck.Suit.hearts);
   });
 
-  testWidgets('compact card renders without layout errors', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
-      home: Scaffold(
-        body: BlackjackCardWidget.face(
-          CardFace(Rank.ten, Suit.spades),
-          compact: true,
-        ),
-      ),
-    ));
-    expect(find.text('10'), findsOneWidget);
-    expect(find.text('♠'), findsOneWidget);
+  testWidgets('compact ten of spades uses the standard deck renderer', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(
+      body: BlackjackCardWidget.face(CardFace(Rank.ten, Suit.spades), compact: true),
+    )));
+    expect(find.bySemanticsLabel('ten of spades'), findsOneWidget);
+    expect(find.byType(deck.PlayingCardView), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

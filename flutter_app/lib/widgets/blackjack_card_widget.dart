@@ -1,10 +1,10 @@
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:playing_cards/playing_cards.dart' as deck;
 
-import '../theme/casino_theme.dart';
-
-/// Indexed playing cards with suit pips. The corner indices remain visible
-/// when cards overlap, and hidden dealer cards never receive face data.
+/// Standard playing-card artwork, kept separate from game logic. Every
+/// visible card maps to one of the 52 faces in the playing_cards renderer.
+/// Hidden dealer cards are rendered as backs without passing a card face.
 class BlackjackCardWidget extends StatelessWidget {
   const BlackjackCardWidget.face(CardFace card, {super.key, this.compact = false})
       : face = card, faceDown = false;
@@ -28,78 +28,50 @@ class BlackjackCardWidget extends StatelessWidget {
         Suit.hearts => '♥', Suit.spades => '♠',
       };
 
-  static int pipCount(Rank rank) => switch (rank) {
-        Rank.two => 2, Rank.three => 3, Rank.four => 4,
-        Rank.five => 5, Rank.six => 6, Rank.seven => 7,
-        Rank.eight => 8, Rank.nine => 9, Rank.ten => 10,
-        _ => 0,
+  static deck.Suit deckSuit(Suit suit) => switch (suit) {
+        Suit.clubs => deck.Suit.clubs,
+        Suit.diamonds => deck.Suit.diamonds,
+        Suit.hearts => deck.Suit.hearts,
+        Suit.spades => deck.Suit.spades,
       };
 
-  /// Normalized positions for a simplified, symmetrical pip arrangement.
-  static List<Offset> pipPositions(int count) {
-    if (count == 0) return const [];
-    final result = <Offset>[];
-    final rows = count <= 4 ? 2 : count <= 6 ? 3 : count <= 8 ? 4 : 5;
-    final pairs = count ~/ 2;
-    for (var i = 0; i < pairs; i++) {
-      final y = (i % rows + 1) / (rows + 1);
-      result.add(Offset(0.32, y));
-      result.add(Offset(0.68, y));
-    }
-    if (count.isOdd) result.add(const Offset(0.5, 0.5));
-    return result;
-  }
+  static deck.CardValue deckValue(Rank rank) => switch (rank) {
+        Rank.two => deck.CardValue.two,
+        Rank.three => deck.CardValue.three,
+        Rank.four => deck.CardValue.four,
+        Rank.five => deck.CardValue.five,
+        Rank.six => deck.CardValue.six,
+        Rank.seven => deck.CardValue.seven,
+        Rank.eight => deck.CardValue.eight,
+        Rank.nine => deck.CardValue.nine,
+        Rank.ten => deck.CardValue.ten,
+        Rank.jack => deck.CardValue.jack,
+        Rank.queen => deck.CardValue.queen,
+        Rank.king => deck.CardValue.king,
+        Rank.ace => deck.CardValue.ace,
+      };
 
   @override
   Widget build(BuildContext context) {
     final card = face;
-    final hidden = faceDown;
-    final red = card != null &&
-        (card.suit == Suit.hearts || card.suit == Suit.diamonds);
-    final ink = red ? const Color(0xFFB3262E) : const Color(0xFF161616);
-    final label = hidden ? 'Face-down card'
+    final label = faceDown ? 'Face-down card'
         : '${card!.rank.name} of ${card.suit.name}';
-    final w = compact ? 56.0 : 76.0;
-    final h = compact ? 80.0 : 108.0;
-    final indexSize = compact ? 11.0 : 14.0;
-    final suit = hidden ? '' : suitSymbol(card!.suit);
-    final rank = hidden ? '' : rankLabel(card!.rank);
-    final pips = hidden ? const <Offset>[] : pipPositions(pipCount(card!.rank));
-    Widget index() => Column(mainAxisSize: MainAxisSize.min, children: [
-      Text(rank, style: TextStyle(fontSize: indexSize,
-        height: 1, fontWeight: FontWeight.bold, color: ink)),
-      Text(suit, style: TextStyle(fontSize: indexSize, height: 1, color: ink)),
-    ]);
-
-    return Semantics(label: label, child: ExcludeSemantics(
-      child: Container(
-        width: w, height: h,
-        decoration: BoxDecoration(
-          color: hidden ? const Color(0xFF163B63) : const Color(0xFFFFFCF5),
-          border: Border.all(color: CasinoPalette.classicGreen.accent, width: 1.5),
-          borderRadius: BorderRadius.circular(7),
+    final renderedCard = deck.PlayingCard(
+      faceDown ? deck.Suit.spades : deckSuit(card!.suit),
+      faceDown ? deck.CardValue.ace : deckValue(card!.rank),
+    );
+    return Semantics(
+      label: label,
+      child: ExcludeSemantics(
+        child: SizedBox(
+          width: compact ? 56 : 76,
+          height: compact ? 80 : 108,
+          child: deck.PlayingCardView(
+            card: renderedCard,
+            showBack: faceDown,
+          ),
         ),
-        child: hidden
-          ? Icon(Icons.style, size: compact ? 25 : 36,
-              color: CasinoPalette.classicGreen.accent)
-          : Stack(children: [
-              Positioned(top: 4, left: 4, child: index()),
-              Positioned(bottom: 4, right: 4,
-                child: RotatedBox(quarterTurns: 2, child: index())),
-              if (card!.rank == Rank.ace ||
-                  card.rank == Rank.jack || card.rank == Rank.queen ||
-                  card.rank == Rank.king)
-                Center(child: Text(card.rank == Rank.ace ? suit : rank,
-                  style: TextStyle(fontSize: compact ? 27 : 39,
-                    fontWeight: FontWeight.bold, color: ink)))
-              else
-                for (final pip in pips)
-                  Positioned(left: pip.dx * (w - 18) + 2,
-                    top: pip.dy * (h - 34) + 10,
-                    child: Text(suit, style: TextStyle(
-                      fontSize: compact ? 11 : 15, color: ink))),
-            ]),
       ),
-    ));
+    );
   }
 }

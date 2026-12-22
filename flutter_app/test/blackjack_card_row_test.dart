@@ -1,4 +1,5 @@
 import 'package:danjays_blackjack_app/widgets/blackjack_card_row.dart';
+import 'package:danjays_blackjack_app/widgets/blackjack_card_widget.dart';
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,16 +13,15 @@ void main() {
   });
 
   testWidgets('public cards and hidden count render separately', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
-      home: Scaffold(
-        body: BlackjackCardRow(
-          cards: <CardFace>[CardFace(Rank.ace, Suit.spades)],
-          hiddenCount: 2,
-        ),
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(
+      body: BlackjackCardRow(
+        cards: <CardFace>[CardFace(Rank.ace, Suit.spades)],
+        hiddenCount: 2,
       ),
-    ));
-    expect(find.text('A'), findsOneWidget);
-    expect(find.text('♠'), findsOneWidget);
+    )));
+    expect(find.byType(BlackjackCardWidget), findsNWidgets(3));
+    expect(find.bySemanticsLabel('ace of spades'), findsOneWidget);
     expect(find.bySemanticsLabel('Face-down card'), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
   });
 }
