@@ -44,9 +44,8 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
   }
 
   Future<void> _selectEmptySeat(int position) async {
-    // Seating changes are deliberately restricted to betting before dealing.
     if (widget.game.playerView.phase != SessionPhase.betting) return;
-    final choice = await showModalBottomSheet<bool>(
+    final choice = await showModalBottomSheet<String>(
       context: context,
       builder: (context) => SafeArea(child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -54,15 +53,24 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
           ListTile(title: Text('Seat $position'), subtitle: const Text('Empty seat')),
           ListTile(key: const ValueKey('move-here'),
             title: const Text('Move Here'),
-            onTap: () => Navigator.pop(context, true)),
+            onTap: () => Navigator.pop(context, 'move')),
+          ListTile(key: const ValueKey('add-ai-here'),
+            title: const Text('Add AI Here'),
+            onTap: () => Navigator.pop(context, 'add-ai')),
           ListTile(title: const Text('Cancel'),
-            onTap: () => Navigator.pop(context, false)),
+            onTap: () => Navigator.pop(context, 'cancel')),
         ],
       )),
     );
-    if (!mounted || choice != true) return;
-    if (widget.game.playerView.phase != SessionPhase.betting) return;
-    setState(() => _localSeatPosition = position);
+    if (!mounted || widget.game.playerView.phase != SessionPhase.betting) return;
+    if (choice == 'move') {
+      // An occupied bot position cannot be selected for a human move.
+      if (widget.game.aiSeatPositions.containsValue(position)) return;
+      setState(() => _localSeatPosition = position);
+    } else if (choice == 'add-ai') {
+      _run(() => widget.game.addAiAtSeat(position,
+        localSeatPosition: _localSeatPosition));
+    }
   }
 
   void _setBet(int units) {
@@ -214,6 +222,7 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
         maximumBetUnits: game.maximumBetUnits,
         activeHandId: game.activeHumanHandId,
         localSeatPosition: _localSeatPosition,
+        participantPositions: game.aiSeatPositions,
         onEmptySeatTap: view.phase == SessionPhase.betting ? _selectEmptySeat : null,
         controls: Column(
           mainAxisSize: MainAxisSize.min,
