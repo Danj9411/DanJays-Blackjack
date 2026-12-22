@@ -20,5 +20,6 @@ export 'src/host_command_gateway.dart';
 export 'src/host_revision.dart';
 export 'src/host_session_commands.dart';
 export 'src/host_session_coordinator.dart';
+export 'src/host_reconnection.dart';
 export 'src/ai_player.dart';
 export 'src/ai_profiles.dart';
