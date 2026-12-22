@@ -4,6 +4,7 @@ import '../layout/table_layout.dart';
 import '../theme/casino_theme.dart';
 import '../widgets/blackjack_card_row.dart';
 import '../widgets/casino_seating.dart';
+import '../widgets/dealer_felt_area.dart';
 import '../widgets/hand_result_label.dart';
 import '../widgets/participant_hand_display.dart';
 import '../widgets/table_status_panel.dart';
@@ -57,16 +58,6 @@ class BlackjackTableScreen extends StatelessWidget {
         usedPositions.add(chosen);
       }
     }
-
-    Widget area(String heading, Widget contents) => Container(
-      width: double.infinity, padding: EdgeInsets.all(layout.contentPadding),
-      decoration: BoxDecoration(color: const Color(0xFF0C3022),
-        border: Border.all(color: gold), borderRadius: BorderRadius.circular(18)),
-      child: Column(children: [
-        Text(heading, style: TextStyle(color: gold, fontSize: 20)),
-        SizedBox(height: layout.controlSpacing), contents,
-      ]),
-    );
 
     final localSeat = CasinoSeat(label: 'Player', kind: 'You',
       width: hands.length > 1 ? (compact ? 320 : 480) : (compact ? 220 : 270),
@@ -150,16 +141,11 @@ class BlackjackTableScreen extends StatelessWidget {
                 ]),
               SizedBox(height: layout.controlSpacing),
             ],
-            area('Dealer', Column(mainAxisSize: MainAxisSize.min, children: [
-              BlackjackCardRow(cards: snapshot?.dealerCards ?? const <CardFace>[],
-                hiddenCount: snapshot?.hiddenDealerCardCount ?? 0, compact: compact),
-              if (snapshot?.dealerFinalTotal != null) ...[
-                const SizedBox(height: 6),
-                Text('Dealer total: ${snapshot!.dealerFinalTotal}${snapshot.dealerFinalSoft ? ' (soft)' : ''}',
-                  key: const ValueKey('dealer-final-total'),
-                  style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
-              ],
-            ])),
+            DealerFeltArea(
+              cards: snapshot?.dealerCards ?? const <CardFace>[],
+              hiddenCount: snapshot?.hiddenDealerCardCount ?? 0,
+              finalTotal: snapshot?.dealerFinalTotal,
+              finalSoft: snapshot?.dealerFinalSoft ?? false),
             SizedBox(height: layout.controlSpacing),
             if (snapshot != null) ...[
               TableStatusPanel(view: snapshot),
