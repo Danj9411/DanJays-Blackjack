@@ -4,10 +4,8 @@ import 'hand.dart';
 import 'rules.dart';
 import 'shoe.dart';
 
-enum RoundPhase { notStarted, playerTurns, dealerTurn, finished }
+enum RoundPhase { notStarted, insuranceDecision, playerTurns, dealerTurn, finished }
 
-/// A seat's available additional stakes are reserved by the session/economy layer.
-/// M1 uses abstract whole-stake units, never a bankroll or pot.
 class RoundSeat {
   final String seatId;
   final List<PlayerHand> hands;
@@ -20,7 +18,7 @@ class RoundSeat {
   String nextHandId() => '$seatId-h${++_handSerial}';
 }
 
-/// Rules-only round. No betting, timer, networking or pot mutations.
+/// Rules-only round. Financial decisions belong to the session coordinator.
 class BlackjackRound {
   final RulesConfig config;
   final Shoe shoe;
@@ -41,6 +39,12 @@ class BlackjackRound {
     if (seats.any((s) => s.additionalStakeUnits < 0)) {
       throw ArgumentError('Negative additional stake units');
     }
+    if (seats.length > 2 && config.decks < 2) {
+      throw ArgumentError('Tables with more than two players require at least two decks');
+    }
+    if (shoe.configuredDecks != null && shoe.configuredDecks != config.decks) {
+      throw ArgumentError('Shoe deck count does not match rules configuration');
+    }
   }
 
   List<PlayingCard> get visibleCards => List.unmodifiable(_visible);
@@ -53,9 +57,66 @@ class BlackjackRound {
       ? seats[currentSeatIndex].hands[currentHandIndex] : null;
   bool get dealerNatural => dealerCards.length == 2 && evaluateHand(dealerCards).total == 21;
 
-  void start() {
-    if (phase != RoundPhase.notStarted) throw StateError('Round already started');
-    // Deal one card per seat, then one dealer card, twice.
+  /// Execute a synchronous round operation atomically, including shoe draws,
+  /// hand objects, seat serials, turn indexes and card visibility.
+  /// FundedRound combines this with WagerLedger.transaction.
+  T transaction<T>(T Function() operation) {
+    final phaseBefore = phase;
+    final seatIndexBefore = currentSeatIndex;
+    final handIndexBefore = currentHandIndex;
+    final collectedBefore = _discardsCollected;
+    final dealerBefore = List<PlayingCard>.of(dealerCards);
+    final visibleBefore = List<PlayingCard>.of(_visible);
+    final handsBefore = <RoundSeat, List<PlayerHand>>{
+      for (final seat in seats) seat: List<PlayerHand>.of(seat.hands),
+    };
+    final stakesBefore = <RoundSeat, int>{
+      for (final seat in seats) seat: seat.additionalStakeUnits,
+    };
+    final serialsBefore = <RoundSeat, int>{
+      for (final seat in seats) seat: seat._handSerial,
+    };
+    final cardsBefore = <PlayerHand, List<PlayingCard>>{};
+    final flagsBefore = <PlayerHand, (bool, bool, bool)>{};
+    for (final seat in seats) {
+      for (final hand in seat.hands) {
+        cardsBefore[hand] = List<PlayingCard>.of(hand.cards);
+        flagsBefore[hand] = (hand.finished, hand.surrendered, hand.doubled);
+      }
+    }
+    try {
+      return shoe.transaction(operation);
+    } catch (_) {
+      phase = phaseBefore;
+      currentSeatIndex = seatIndexBefore;
+      currentHandIndex = handIndexBefore;
+      _discardsCollected = collectedBefore;
+      dealerCards..clear()..addAll(dealerBefore);
+      _visible..clear()..addAll(visibleBefore);
+      for (final seat in seats) {
+        seat.hands..clear()..addAll(handsBefore[seat]!);
+        seat.additionalStakeUnits = stakesBefore[seat]!;
+        seat._handSerial = serialsBefore[seat]!;
+      }
+      for (final hand in cardsBefore.keys) {
+        hand.cards..clear()..addAll(cardsBefore[hand]!);
+        final flags = flagsBefore[hand]!;
+        hand.finished = flags.$1;
+        hand.surrendered = flags.$2;
+        hand.doubled = flags.$3;
+      }
+      rethrow;
+    }
+  }
+
+  /// Existing rules-only callers retain immediate resolution by default.
+  /// Funded sessions opt in so the hole card stays hidden until all players
+  /// have made an insurance/even-money decision.
+  void start({bool offerInsurance = false}) {
+    if (phase != RoundPhase.notStarted) {
+      throw StateError('Round already started');
+    }
+    shoe.ensureAvailable(2 * (seats.length + 1));
     for (var pass = 0; pass < 2; pass++) {
       for (final seat in seats) {
         final card = shoe.draw();
@@ -66,6 +127,22 @@ class BlackjackRound {
       dealerCards.add(card);
       if (pass == 0) _visible.add(card);
     }
+    if (offerInsurance && dealerCards.first.rank == Rank.ace) {
+      phase = RoundPhase.insuranceDecision;
+      return;
+    }
+    _resolveOpeningDeal();
+  }
+
+  /// Called only after the coordinator has collected all insurance choices.
+  void resolveInsuranceDecision() {
+    if (phase != RoundPhase.insuranceDecision) {
+      throw StateError('No insurance decision pending');
+    }
+    _resolveOpeningDeal();
+  }
+
+  void _resolveOpeningDeal() {
     if (dealerNatural) {
       _revealHole();
       phase = RoundPhase.finished;
@@ -76,7 +153,7 @@ class BlackjackRound {
   }
 
   void _revealHole() {
-    if (dealerCards.length == 2 && !_visible.contains(dealerCards[1])) {
+    if (dealerCards.length >= 2 && !_visible.contains(dealerCards[1])) {
       _visible.add(dealerCards[1]);
     }
   }
@@ -97,6 +174,9 @@ class BlackjackRound {
     if (!allowedActions.contains(action)) throw StateError('Illegal action');
     final seat = activeSeat!;
     final hand = activeHand!;
+    final seatBefore = currentSeatIndex;
+    final handBefore = currentHandIndex;
+    final finishedBefore = hand.finished;
     switch (action) {
       case PlayerAction.hit:
         final card = shoe.draw();
@@ -105,15 +185,16 @@ class BlackjackRound {
       case PlayerAction.stand:
         hand.finished = true;
       case PlayerAction.doubleDown:
+        final card = shoe.draw();
         seat.additionalStakeUnits--;
         hand.doubled = true;
-        final card = shoe.draw();
         hand.cards.add(card); _visible.add(card);
         hand.finished = true;
       case PlayerAction.surrender:
         hand.surrendered = true;
         hand.finished = true;
       case PlayerAction.split:
+        final draws = shoe.drawMany(2);
         seat.additionalStakeUnits--;
         final firstCard = hand.cards[0];
         final secondCard = hand.cards[1];
@@ -121,10 +202,21 @@ class BlackjackRound {
         final second = PlayerHand(seat.nextHandId(), isSplitHand: true, cards: [secondCard]);
         seat.hands[currentHandIndex] = first;
         seat.hands.insert(currentHandIndex + 1, second);
-        final draw1 = shoe.draw(); first.cards.add(draw1); _visible.add(draw1);
-        final draw2 = shoe.draw(); second.cards.add(draw2); _visible.add(draw2);
+        first.cards.add(draws[0]); _visible.add(draws[0]);
+        second.cards.add(draws[1]); _visible.add(draws[1]);
     }
-    _advancePastCompletedHands();
+    try {
+      _advancePastCompletedHands();
+    } catch (_) {
+      // Existing rules-only callers retain rollback for non-drawing actions.
+      if (action == PlayerAction.stand || action == PlayerAction.surrender) {
+        hand.finished = finishedBefore;
+        if (action == PlayerAction.surrender) hand.surrendered = false;
+        currentSeatIndex = seatBefore;
+        currentHandIndex = handBefore;
+      }
+      rethrow;
+    }
   }
 
   void _advancePastCompletedHands() {
@@ -138,15 +230,22 @@ class BlackjackRound {
         currentHandIndex = 0;
       }
     }
-    phase = RoundPhase.dealerTurn;
-    _revealHole();
-    // The dealer need not draw if every player busted or surrendered.
+    // Stage all dealer cards before revealing the hole card or changing phase.
+    // A failed draw restores the shoe, including any automatic reshuffle.
     final anyLive = seats.any((s) => s.hands.any((h) => !h.isBust && !h.surrendered));
-    if (anyLive) {
-      while (dealerShouldHit(dealerCards, hitSoft17: config.dealerHitsSoft17)) {
-        final card = shoe.draw();
-        dealerCards.add(card); _visible.add(card);
+    final staged = shoe.transaction(() {
+      final cards = List<PlayingCard>.of(dealerCards);
+      if (anyLive) {
+        while (dealerShouldHit(cards, hitSoft17: config.dealerHitsSoft17)) {
+          cards.add(shoe.draw());
+        }
       }
+      return cards;
+    });
+    _revealHole();
+    for (final card in staged.skip(dealerCards.length)) {
+      dealerCards.add(card);
+      _visible.add(card);
     }
     phase = RoundPhase.finished;
   }

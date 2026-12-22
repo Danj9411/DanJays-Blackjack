@@ -7,7 +7,12 @@ class Shoe {
   final List<PlayingCard> _discard = [];
   final Random _random;
 
-  Shoe(int decks, {Random? random}) : _random = random ?? Random.secure() {
+  /// Null for deterministic test shoes, which contain arbitrary card sequences.
+  final int? configuredDecks;
+
+  Shoe(int decks, {Random? random})
+      : configuredDecks = decks,
+        _random = random ?? Random.secure() {
     if (decks < 1) throw ArgumentError.value(decks, 'decks');
     var id = 0;
     for (var d = 0; d < decks; d++) {
@@ -22,7 +27,8 @@ class Shoe {
 
   /// First card in [dealOrder] will be drawn first. Useful for repeatable tests.
   Shoe.ordered(List<PlayingCard> dealOrder)
-      : _random = Random(1) {
+      : configuredDecks = null,
+        _random = Random(1) {
     if (dealOrder.map((c) => c.id).toSet().length != dealOrder.length) {
       throw ArgumentError('Duplicate card IDs');
     }
@@ -31,6 +37,36 @@ class Shoe {
 
   int get remaining => _draw.length;
   int get discarded => _discard.length;
+
+  /// Reject a draw request before any cards are removed when insufficient
+  /// undealt/discarded cards exist. Cards currently in hands are not counted.
+  void ensureAvailable(int count) {
+    if (count < 0) throw ArgumentError.value(count, 'count');
+    if (_draw.length + _discard.length < count) {
+      throw StateError('Shoe cannot supply $count cards');
+    }
+  }
+
+  /// Preflights the entire request before drawing its first card.
+  List<PlayingCard> drawMany(int count) {
+    ensureAvailable(count);
+    return List.generate(count, (_) => draw(), growable: false);
+  }
+
+  /// Run a synchronous draw operation atomically. If it throws, restore both
+  /// piles, including the original order before any automatic reshuffle.
+  /// Callers must not publish drawn cards until this operation succeeds.
+  T transaction<T>(T Function() operation) {
+    final drawBefore = List<PlayingCard>.of(_draw);
+    final discardBefore = List<PlayingCard>.of(_discard);
+    try {
+      return operation();
+    } catch (_) {
+      _draw..clear()..addAll(drawBefore);
+      _discard..clear()..addAll(discardBefore);
+      rethrow;
+    }
+  }
 
   void _shuffle() {
     for (var i = _draw.length - 1; i > 0; i--) {
@@ -43,7 +79,9 @@ class Shoe {
 
   PlayingCard draw() {
     if (_draw.isEmpty) {
-      if (_discard.isEmpty) throw StateError('Shoe exhausted with no discards available');
+      if (_discard.isEmpty) {
+        throw StateError('Shoe exhausted with no discards available');
+      }
       _draw.addAll(_discard);
       _discard.clear();
       _shuffle();

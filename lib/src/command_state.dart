@@ -1,6 +1,6 @@
 /// UI- and network-independent command/state boundary.
 /// This scaffold does not replace the existing blackjack round engine.
-enum TablePhase { betting, playerTurns, dealerTurn, settlement, finished }
+enum TablePhase { betting, insuranceDecision, playerTurns, dealerTurn, settlement, finished }
 
 enum PlayerMove { hit, stand, doubleDown, split, surrender }
 
