@@ -1,59 +1,40 @@
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'package:test/test.dart';
 
-PlayingCard card(int id, Rank rank, Suit suit) => PlayingCard(id, rank, suit);
-
 void main() {
-  test('cannot finish while a payout is still waiting for funding', () {
+  test('settled round closes and expired player receives share exactly once', () {
     final pool = PoolLedger(minimumBetUnits: 5);
-    pool.join('p', isHuman: true, balanceUnits: 200);
+    pool.join('p', isHuman: true, balanceUnits: 100);
     final session = BlackjackSession(pool, Shoe.ordered([
-      card(1, Rank.ten, Suit.hearts),
-      card(2, Rank.seven, Suit.hearts),
-      card(3, Rank.nine, Suit.hearts),
-      card(4, Rank.ten, Suit.clubs),
+      PlayingCard(1, Rank.ten, Suit.hearts),
+      PlayingCard(2, Rank.seven, Suit.clubs),
+      PlayingCard(3, Rank.nine, Suit.spades),
+      PlayingCard(4, Rank.ten, Suit.diamonds),
     ]));
     session.openBetting(['p']);
     session.submitBet('p', 5);
-    session.submitSideBet('p', 5);
     final funded = session.markReady('p')!;
     final departures = HostDeferredDepartures(funded);
     departures.schedule('p', DeferredDepartureReason.expiredDisconnect);
     final revisions = HostRevision();
-    final cleanup = HostRoundCleanup(session, revisions, departures);
+    final grace = ReconnectionGraceTracker();
+    grace.disconnect('p');
+    final cleanup = HostRoundCleanup(session, departures, grace, revisions);
     expect(() => cleanup.finish(), throwsStateError);
-    expect(pool.members.single.id, 'p');
-    expect(session.phase, SessionPhase.settlementPending);
-  });
-
-  test('paid round removes expired player and preserves bankroll', () {
-    final pool = PoolLedger(minimumBetUnits: 5);
-    pool.join('p', isHuman: true, balanceUnits: 200);
-    final session = BlackjackSession(pool, Shoe.ordered([
-      card(1, Rank.ten, Suit.hearts),
-      card(2, Rank.seven, Suit.hearts),
-      card(3, Rank.nine, Suit.hearts),
-      card(4, Rank.ten, Suit.clubs),
-    ]));
-    session.openBetting(['p']);
-    session.submitBet('p', 5);
-    session.submitSideBet('p', 5);
-    final funded = session.markReady('p')!;
-    final departures = HostDeferredDepartures(funded);
-    departures.schedule('p', DeferredDepartureReason.expiredDisconnect);
-    funded.fundPendingSettlementWithPlan({'p': 35});
-    session.observeRoundStatus();
     session.act('p', PlayerAction.stand);
-    funded.fundPendingSettlementWithPlan({'p': 5});
-    session.observeRoundStatus();
-    final revisions = HostRevision();
-    final cleanup = HostRoundCleanup(session, revisions, departures);
-    final balance = pool.members.single.balanceUnits;
-    final result = cleanup.finish();
-    expect(result.hasActivePlayers, isFalse);
-    expect(result.needsMoreFunds, isFalse);
-    expect(pool.inactiveHumanBalances['p'], balance + result.returnedPotShares['p']!);
+    if (funded.isSettlementPending) {
+      funded.fundPendingSettlementWithPlan({'p': funded.settlementShortfallUnits});
+      session.observeRoundStatus();
+    }
+    expect(funded.isSettled, isTrue);
+    final potBefore = pool.potUnits;
+    final bankrollBefore = pool.members.single.balanceUnits;
+    final shares = cleanup.finish();
+    expect(shares['p'], potBefore);
+    expect(pool.inactiveHumanBalances['p'], bankrollBefore + potBefore);
+    expect(pool.members, isEmpty);
     expect(session.completedRounds, 1);
+    expect(grace.deadlines.containsKey('p'), isFalse);
     expect(() => cleanup.finish(), throwsStateError);
   });
 }

@@ -1,55 +1,46 @@
 import 'blackjack_session.dart';
 import 'host_deferred_departures.dart';
 import 'host_revision.dart';
+import 'reconnection_grace.dart';
 
-/// Finishes a fully paid round, removes players who must leave, then attempts
-/// to refill the shared pot for the next round. Never invents money.
-class HostRoundCleanupResult {
-  final Map<String, int> returnedPotShares;
-  final bool hasActivePlayers;
-  final bool needsMoreFunds;
-  final int replenishmentPerPlayerUnits;
-  const HostRoundCleanupResult(this.returnedPotShares, this.hasActivePlayers,
-      this.needsMoreFunds, this.replenishmentPerPlayerUnits);
-}
-
+/// Finishes a settled round and removes expired disconnected players.
+/// Does not resolve unpaid settlements or authorize Forfeit & Leave.
 class HostRoundCleanup {
   final BlackjackSession session;
-  final HostRevision revisions;
   final HostDeferredDepartures departures;
+  final ReconnectionGraceTracker grace;
+  final HostRevision revisions;
   bool _finished = false;
 
-  HostRoundCleanup(this.session, this.revisions, this.departures) {
+  HostRoundCleanup(this.session, this.departures, this.grace, this.revisions) {
     if (!identical(session.currentRound, departures.fundedRound)) {
       throw ArgumentError('Departure queue must belong to current round');
     }
   }
 
-  HostRoundCleanupResult finish() {
+  /// Returns pot shares credited to departing players in quarter units.
+  /// This is a single-use host operation. It must never bypass settlement.
+  Map<String, int> finish() {
     if (_finished || session.phase != SessionPhase.roundSettled ||
-        !departures.fundedRound.isSettled || session.pool.isBetting) {
+        !identical(session.currentRound, departures.fundedRound)) {
       throw StateError('Round is not ready for cleanup');
     }
-    // Validate queued seats before closing the round. Applying departures is
-    // permitted only when all wagers are already settled.
-    for (final id in departures.pending.keys) {
-      if (!session.pool.members.any((m) => m.id == id && m.isHuman)) {
-        throw StateError('Queued departure no longer owns a seat');
-      }
+    // Forfeit & Leave requires a separate verified forfeiture of any
+    // post-payout bankroll before the seat can be removed. Never silently
+    // retain forfeited funds or use ordinary Color Up for this operation.
+    if (departures.pending.values.contains(DeferredDepartureReason.forfeitAndLeave)) {
+      throw StateError('Forfeit & Leave final transfer is not yet supported');
     }
+    // Finish the game round first; membership changes are safe only after
+    // the wager ledger has closed.
     session.completeRound();
-    final shares = departures.applyAfterRound();
     revisions.advance();
-    _finished = true;
-    final pool = session.pool;
-    if (pool.members.isNotEmpty && pool.needsReplenishment) {
-      final each = pool.replenishmentPerMemberUnits;
-      if (pool.members.every((m) => m.balanceUnits >= each)) {
-        pool.replenish();
-        revisions.advance();
-      }
+    final shares = departures.applyAfterRound();
+    for (final playerId in departures.pending.keys) {
+      grace.clear(playerId);
+      revisions.advance();
     }
-    return HostRoundCleanupResult(shares, pool.members.isNotEmpty,
-        pool.needsReplenishment, pool.replenishmentPerMemberUnits);
+    _finished = true;
+    return shares;
   }
 }
