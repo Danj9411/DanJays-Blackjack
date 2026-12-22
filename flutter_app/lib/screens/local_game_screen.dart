@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../local/local_game_session.dart';
 import '../theme/casino_theme.dart';
+import '../widgets/blackjack_action_button.dart';
 import 'blackjack_table_screen.dart';
 
 /// Owns a local game for the duration of this route. Unsettled rounds cannot
@@ -113,22 +114,13 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     } else if (view.phase == SessionPhase.playerTurns) {
       if (view.availableActions.isEmpty) {
         controls.add(const Text('Waiting for another player.'));
-      } else {
-        final hands = [
-          for (final seat in view.seats)
-            if (seat.playerId == LocalGameSession.playerId) ...seat.hands,
-        ];
-        final index = hands.indexWhere((hand) => hand.handId == game.activeHumanHandId);
-        if (index >= 0) {
-          controls.add(Text('Choose an action for Hand ${index + 1}',
-              style: TextStyle(color: gold, fontWeight: FontWeight.bold)));
-        }
       }
+      // The highlighted hand already identifies the active decision target.
       for (final action in PlayerAction.values) {
         if (!view.availableActions.contains(action)) continue;
-        controls.add(OutlinedButton(
+        controls.add(BlackjackActionButton(
+          action: action,
           onPressed: () => _run(() => game.act(action)),
-          child: Text(action.name),
         ));
       }
     } else if (view.phase == SessionPhase.settlementPending) {
