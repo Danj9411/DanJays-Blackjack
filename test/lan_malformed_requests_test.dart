@@ -35,7 +35,7 @@ void main() {
     final invites = LanInvites();
     final host = await LanHost.start(
       invites: invites,
-      submitAction: (_, __) => throw TypeError(),
+      submitAction: (_, __) => throw RangeError('internal detail'),
     );
     final socket = await Socket.connect(host.address, host.port);
     addTearDown(() async {
