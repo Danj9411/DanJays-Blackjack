@@ -30,5 +30,6 @@ export 'src/host_final_insolvency.dart';
 export 'src/host_game_loop.dart';
 export 'src/lan_host.dart';
 export 'src/lan_invites.dart';
+export 'src/lan_session_host.dart';
 export 'src/ai_player.dart';
 export 'src/ai_profiles.dart';
