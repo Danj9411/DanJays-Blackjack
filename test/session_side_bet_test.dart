@@ -1,6 +1,5 @@
 import 'package:test/test.dart';
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
-import 'package:danjays_blackjack_core/src/session_events.dart';
 
 PlayingCard c(int id, Rank rank, Suit suit) => PlayingCard(id, rank, suit);
 
