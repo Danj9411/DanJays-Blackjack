@@ -28,4 +28,30 @@ void main() {
     expect(find.text('Play Blackjack'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('small landscape window remains usable', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(480, 320);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const DanJaysBlackjackApp());
+    expect(find.text("DanJay's Blackjack"), findsOneWidget);
+    expect(find.byType(SingleChildScrollView), findsOneWidget);
+    await tester.ensureVisible(find.text('Play Blackjack'));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('desktop window keeps welcome actions available', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 720);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const DanJaysBlackjackApp());
+    expect(find.text("DanJay's Blackjack"), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Play Blackjack'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
