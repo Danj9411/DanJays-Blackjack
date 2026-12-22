@@ -21,5 +21,6 @@ export 'src/host_revision.dart';
 export 'src/host_session_commands.dart';
 export 'src/host_session_coordinator.dart';
 export 'src/host_reconnection.dart';
+export 'src/settlement_recovery_plan.dart';
 export 'src/ai_player.dart';
 export 'src/ai_profiles.dart';
