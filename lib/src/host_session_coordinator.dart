@@ -1,30 +1,31 @@
 import 'blackjack_session.dart';
+import 'host_revision.dart';
 import 'session_decision_timer.dart';
 import 'session_insurance_timer.dart';
 
-/// Result of a single host poll. Polling is synchronous and host-authoritative.
 class HostPollResult {
   final bool bettingExpired;
   final int insuranceExpired;
   final bool decisionExpired;
   const HostPollResult(this.bettingExpired, this.insuranceExpired,
       this.decisionExpired);
-
   bool get changed => bettingExpired || insuranceExpired > 0 || decisionExpired;
 }
 
-/// Coordinates existing session deadlines and host-only lifecycle operations.
-/// No client can trigger settlement funding or round closure through a player
-/// command. The host must call poll regularly and retain this coordinator.
+/// Host-only operations. Share revisions with HostSessionCommands so a timeout
+/// or round transition invalidates commands based on an older table state.
 class HostSessionCoordinator {
   final BlackjackSession session;
   final SessionDecisionTimer decisions;
   final SessionInsuranceTimer insurance;
+  final HostRevision revisions;
 
   HostSessionCoordinator(this.session,
-      {SessionDecisionTimer? decisions, SessionInsuranceTimer? insurance})
+      {SessionDecisionTimer? decisions, SessionInsuranceTimer? insurance,
+      HostRevision? revisions})
       : decisions = decisions ?? SessionDecisionTimer(session),
-        insurance = insurance ?? SessionInsuranceTimer(session) {
+        insurance = insurance ?? SessionInsuranceTimer(session),
+        revisions = revisions ?? HostRevision() {
     if (!identical(this.decisions.session, session) ||
         !identical(this.insurance.session, session)) {
       throw ArgumentError('Timers must use the coordinated session');
@@ -34,27 +35,33 @@ class HostSessionCoordinator {
   void openBetting(List<String> playerIds,
       {Duration timeout = const Duration(seconds: 20)}) {
     session.openBetting(playerIds, timeout: timeout);
+    revisions.advance();
   }
 
-  /// Resolve only deadlines that have actually expired. Repeated polls do not
-  /// repeat an accepted timeout action or create insurance wagers.
   HostPollResult poll() {
     final betting = session.expireBetting();
+    if (betting) revisions.advance();
     insurance.synchronize();
     decisions.synchronize();
+    // A successful insurance timeout can resolve multiple independent seats.
+    // Advance once for each committed decision.
     final expiredInsurance = insurance.expire();
+    for (var i = 0; i < expiredInsurance; i++) {
+      revisions.advance();
+    }
     decisions.synchronize();
     final expiredDecision = decisions.expire();
+    if (expiredDecision) revisions.advance();
     insurance.synchronize();
     return HostPollResult(betting, expiredInsurance, expiredDecision);
   }
 
-  /// Funding remains an explicit host decision; never auto-charge players.
   int fundPendingSettlement() {
     if (session.phase != SessionPhase.settlementPending) {
       throw StateError('No pending settlement to fund');
     }
     final amount = session.fundPendingSettlement();
+    revisions.advance();
     insurance.synchronize();
     decisions.synchronize();
     return amount;
@@ -62,6 +69,7 @@ class HostSessionCoordinator {
 
   void completeRound() {
     session.completeRound();
+    revisions.advance();
     insurance.synchronize();
     decisions.synchronize();
   }
