@@ -4,20 +4,23 @@ import 'package:danjays_blackjack_core/src/side_bets.dart';
 
 PlayingCard c(int id, Rank rank, Suit suit) => PlayingCard(id, rank, suit);
 
-BlackjackRound openingRound() => BlackjackRound(Shoe.ordered([
-  c(1, Rank.ten, Suit.hearts), c(2, Rank.seven, Suit.hearts),
-  c(3, Rank.nine, Suit.hearts), c(4, Rank.ten, Suit.clubs),
-]), [RoundSeat('p')]);
+BlackjackRound openingRound({bool winningSide = true}) => BlackjackRound(
+    Shoe.ordered([
+      c(1, Rank.ten, Suit.hearts),
+      c(2, Rank.seven, winningSide ? Suit.hearts : Suit.clubs),
+      c(3, Rank.nine, winningSide ? Suit.hearts : Suit.spades),
+      c(4, Rank.ten, Suit.clubs),
+    ]), [RoundSeat('p')]);
 
 void main() {
-  test('side bet resolves after opening deal and preserves main escrow', () {
+  test('losing side bet resolves after opening deal and preserves main escrow', () {
     final pool = PoolLedger(minimumBetUnits: 5);
     pool.join('p', isHuman: true, balanceUnits: 1000);
     pool.join('bot', isHuman: false, balanceUnits: 1000);
-    final funded = FundedRound(pool, openingRound(), {'p': 5},
+    final funded = FundedRound(pool, openingRound(winningSide: false), {'p': 5},
         sideStakes: {'p': 5});
     funded.start();
-    expect(funded.sideBetWins['p'], isTrue);
+    expect(funded.sideBetWins['p'], isFalse);
     expect(funded.areSideBetsSettled, isTrue);
     expect(funded.wagers.escrow, {'p-h1': 5});
     expect(funded.round.phase, RoundPhase.playerTurns);
@@ -26,7 +29,7 @@ void main() {
     expect(pool.isBetting, isFalse);
   });
 
-  test('underfunded side bet pauses play until equal contributions arrive', () {
+  test('underfunded winning side bet pauses until equal contributions arrive', () {
     final pool = PoolLedger(minimumBetUnits: 5);
     pool.join('p', isHuman: true, balanceUnits: 200);
     final funded = FundedRound(pool, openingRound(), {'p': 5},
