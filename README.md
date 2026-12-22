@@ -1,38 +1,46 @@
-# DanJay's Blackjack: Milestone 1, foundation 0.1.0
+# DanJay's Blackjack
 
-**Reference:** Technical Architecture Specification v1.3.
+Pure Dart Blackjack engine and shared-pool economy. **Core gameplay and financial transaction safeguards are implemented and locally tested; this is not yet a finished playable app.** No Flutter UI or networking is included.
 
-This is the first implementation slice of a clean **pure Dart game-rules package**. It intentionally has no GUI or console input. The example simply exercises the engine. It is **not** a playable finished app and M1 is not yet complete.
+**Design reference:** Technical Architecture Specification v1.3. This README describes the repository's current implementation rather than claiming all planned milestones are complete.
 
-## Contents
-- Cards, shoe with discard-only emergency reshuffle, hand evaluation, dealer behavior.
-- Two-pass one-card-at-a-time dealing and dealer hole-card public projection.
-- Hit / Stand / Double / Split / Surrender, with action legality and hand outcomes.
-- Natural blackjack distinguished from a 21 created by splitting.
-- RulesConfig and deterministic ordered shoe for tests.
-- Unit tests and simple automated demonstration.
+## Implemented
 
-## Important architectural boundary
-`RoundSeat.additionalStakeUnits` is an abstract allowance for **additional equal stakes**. No money is moved here. M2's economy layer will authorize each Double/Split by committing an actual wager and ensure atomicity with card actions. Do not expose this rules object directly to network clients; M3/M5 will add sanitized state projections and an authoritative command handler.
+- Physical card identities, configurable multi-deck shoe, discard-only automatic recycling and round-boundary reshuffles.
+- Two-pass dealing, dealer hole-card visibility, dealer hit rules, hand scoring, natural blackjack, Hit / Stand / Double Down / Split / Surrender.
+- Configurable rules and deterministic test shoes.
+- Shared pool, bankrolls, wagers, escrow, insurance/even money, settlement, equal replenishment and shortfall funding, Color Up and Pity Money.
+- Transactional shoe, dealer draw, round/gameplay and financial ledger rollback. Funded actions and insurance decisions coordinate game and wager rollback; failed funded-round startup releases the betting window.
+- Independent command/state gate and executor scaffolding (not yet a complete network-facing session protocol).
+- **Session lifecycle first slice:** `BlackjackSession` starts a funded round, retains the current round until settlement, collects its discards once, applies the configured boundary reshuffle policy, and permits a subsequent round. The caller still supplies seats and stakes and drives player actions/insurance.
+- Dart regression tests for gameplay, card identity, economy, settlement, rollback and lifecycle boundaries.
 
-## How to run on your Windows PC
-1. Install Dart SDK (or Flutter, which bundles Dart).
-2. Extract ZIP and open a terminal in `danjays_blackjack_m1_v13`.
-3. `dart pub get`
-4. `dart analyze`
-5. `dart test`
-6. `dart run example/main.dart`
+## Run locally
 
-This environment did not have the Dart SDK, so the package was **not compiled or tested here**. The first local test run is required before calling the implementation validated.
+With Dart SDK installed, from the repository root:
 
-## Deferred to later milestones
-- Pot / bankroll / insurance / even-money / side-bet / payout / pity-money logic.
-- Betting phase, side-bet and insurance prompts, timer policy, disconnect handling.
-- AI strategy implementation, local pass-and-play, GUI, WebSocket transport, host migration.
-- Immutable command-driven state machine, event journal and authenticated per-seat projections.
+```bash
+dart pub get
+dart analyze
+dart test
+dart run example/main.dart
+```
 
-## Known M1 follow-up items
-- Add full phase orchestration (Betting, Side Bets, Insurance, Dealer Peek, Natural Settlement) around the rules-only round.
-- Add explicit split-aces and surrender timing policy to game-design rules.
-- Make round transitions transactional so a shoe exhaustion error cannot leave partially mutated state.
-- Introduce a shoe test fixture to verify reshuffle without duplicating cards in play.
+The example is an engine demonstration, not a complete console game. The console prototype has not been changed. Tests are run locally by the project owner; the GitHub connector does not execute Dart.
+
+## Architecture boundaries
+
+- `BlackjackRound` owns cards, hands, visibility and rules. `RoundSeat.additionalStakeUnits` is an abstract action allowance, not a bankroll.
+- `FundedRound` coordinates rules with `WagerLedger` and `PoolLedger` for real financial decisions.
+- `BlackjackSession` owns **between-round lifecycle** only. It does not auto-place bets or accept unauthenticated remote commands. `completeRound()` is allowed only after a funded round is fully settled, not while settlement contributions remain pending.
+- Public `BlackjackRound` objects expose the hole card to trusted engine code. Never send them directly to remote clients; a future projection layer must redact hidden information.
+
+## Next work
+
+1. Expand lifecycle orchestration: betting windows and readiness, side-bet decision windows, dealer-peek policy, and explicit transition events.
+2. Add full session command routing, revision checks, safe per-seat state projections and disconnect/reconnect handling.
+3. AI strategy, multiplayer transport and host management.
+4. Flutter presentation layer after the engine/session boundaries are ready.
+5. Resolve remaining game-design policies, including split aces and surrender timing.
+
+**Development branch:** `develop`. Changes are committed in batches and verified against remote commit and file contents; run `dart analyze` and `dart test` locally after pulling.
