@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('table limits stay above dealer and bankroll below player', (tester) async {
+  testWidgets('table limits and bankroll stay above dealer', (tester) async {
     final game = LocalGameSession.create();
     await tester.pumpWidget(MaterialApp(home: LocalGameScreen(game: game)));
     expect(find.text('TABLE MIN \$1.25'), findsOneWidget);
@@ -20,6 +20,7 @@ void main() {
     final playerY = tester.getTopLeft(find.text('Player')).dy;
     final bankrollY = tester.getTopLeft(find.text('Your Bankroll: \$997.50')).dy;
     expect(minY, lessThan(dealerY));
-    expect(bankrollY, greaterThan(playerY));
+    expect(bankrollY, lessThan(dealerY));
+    expect(bankrollY, lessThan(playerY));
   });
 }
