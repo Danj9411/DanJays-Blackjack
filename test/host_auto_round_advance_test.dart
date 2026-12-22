@@ -9,7 +9,7 @@ void main() {
     pool.join('alice', isHuman: true, balanceUnits: 200);
     final session = BlackjackSession(pool, Shoe.ordered([
       c(1, Rank.ten, Suit.clubs), c(2, Rank.seven, Suit.hearts),
-      c(3, Rank.nine, Suit.spades), c(4, Rank.ten, Suit.diamonds),
+      c(3, Rank.six, Suit.spades), c(4, Rank.ten, Suit.diamonds),
       c(5, Rank.ten, Suit.hearts), c(6, Rank.seven, Suit.clubs),
       c(7, Rank.nine, Suit.diamonds), c(8, Rank.ten, Suit.spades),
     ]));
@@ -20,6 +20,7 @@ void main() {
     expect(advance.advanceIfReady(), isFalse);
     session.act('alice', PlayerAction.stand);
     expect(session.phase, SessionPhase.roundSettled);
+    expect(pool.needsReplenishment, isFalse);
     final before = coordinator.revisions.value;
     expect(advance.advanceIfReady(), isTrue);
     expect(session.completedRounds, 1);
@@ -31,6 +32,27 @@ void main() {
     session.submitBet('alice', 5);
     expect(session.markReady('alice'), isNotNull);
     expect(session.completedRounds, 1);
+  });
+
+  test('winner payout below reserve closes round but pauses next betting', () {
+    final pool = PoolLedger(minimumBetUnits: 5);
+    pool.join('alice', isHuman: true, balanceUnits: 200);
+    final session = BlackjackSession(pool, Shoe.ordered([
+      c(1, Rank.ten, Suit.clubs), c(2, Rank.seven, Suit.hearts),
+      c(3, Rank.nine, Suit.spades), c(4, Rank.ten, Suit.diamonds),
+    ]));
+    final coordinator = HostSessionCoordinator(session);
+    final advance = HostAutoRoundAdvance(session, coordinator);
+    session.startRound([RoundSeat('alice')], {'alice': 5});
+    session.act('alice', PlayerAction.stand);
+    expect(session.phase, SessionPhase.roundSettled);
+    expect(pool.needsReplenishment, isTrue);
+    final potBefore = pool.potUnits;
+    expect(advance.advanceIfReady(), isTrue);
+    expect(session.completedRounds, 1);
+    expect(session.isBettingOpen, isFalse);
+    expect(pool.potUnits, potBefore);
+    expect(advance.advanceIfReady(), isFalse);
   });
 
   test('pending settlement is never closed or charged by round advancement', () {
