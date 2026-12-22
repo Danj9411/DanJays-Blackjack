@@ -25,5 +25,6 @@ export 'src/settlement_recovery_plan.dart';
 export 'src/host_settlement_recovery.dart';
 export 'src/host_deferred_departures.dart';
 export 'src/host_disconnect_expiry.dart';
+export 'src/host_round_cleanup.dart';
 export 'src/ai_player.dart';
 export 'src/ai_profiles.dart';
