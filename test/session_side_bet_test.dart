@@ -21,7 +21,10 @@ void main() {
     expect(session.events.any((e) =>
         e.type == SessionEventType.sideBetSettlementPending), isTrue);
     expect(() => session.act('p', PlayerAction.stand), throwsStateError);
-    expect(session.fundPendingSettlement(), 45);
+    // Side-bet settlement only funds the amount needed to prevent a negative pot.
+    expect(funded.settlementShortfallUnits, 35);
+    expect(session.fundPendingSettlement(), 35);
+    expect(funded.wagers.potUnits, 0);
     expect(session.phase, SessionPhase.playerTurns);
     expect(session.events.any((e) =>
         e.type == SessionEventType.sideBetSettlementCompleted), isTrue);
@@ -29,8 +32,10 @@ void main() {
     expect(session.phase, SessionPhase.settlementPending);
     expect(session.fundPendingSettlement(), 5);
     expect(session.phase, SessionPhase.roundSettled);
+    expect(pool.potUnits, 0);
     session.completeRound();
     expect(session.completedRounds, 1);
+    expect(pool.needsReplenishment, isTrue);
   });
 
   test('side wagers are optional, withdrawable and checked with main bankroll', () {
