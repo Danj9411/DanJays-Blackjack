@@ -1,4 +1,3 @@
-import 'equal_pool.dart';
 import 'funded_round.dart';
 
 /// Host-owned departure queue. Record decisions during the round, but apply
@@ -19,7 +18,9 @@ class HostDeferredDepartures {
   /// The host must call this only for a verified expired grace period or an
   /// authenticated explicit Forfeit & Leave choice.
   void schedule(String playerId, DeferredDepartureReason reason) {
-    if (_applied) throw StateError('Departure queue already applied');
+    if (_applied) {
+      throw StateError('Departure queue already applied');
+    }
     if (!fundedRound.pool.members.any((m) => m.id == playerId && m.isHuman)) {
       throw ArgumentError.value(playerId, 'playerId');
     }
@@ -33,7 +34,9 @@ class HostDeferredDepartures {
   /// Returns the credited pot shares. An expired disconnect receives a share;
   /// Forfeit & Leave receives none. Never call before main-hand settlement.
   Map<String, int> applyAfterRound() {
-    if (_applied) throw StateError('Departures already applied');
+    if (_applied) {
+      throw StateError('Departures already applied');
+    }
     if (!fundedRound.isSettled || fundedRound.pool.isBetting) {
       throw StateError('Entire round must settle before departure');
     }
