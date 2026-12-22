@@ -1,4 +1,5 @@
 import 'blackjack_session.dart';
+import 'funded_round.dart';
 import 'host_deferred_departures.dart';
 import 'host_disconnect_expiry.dart';
 import 'host_revision.dart';
@@ -7,9 +8,8 @@ import 'host_session_coordinator.dart';
 import 'host_settlement_recovery.dart';
 import 'reconnection_grace.dart';
 
-/// A host-owned control point for the CURRENT round. No network or UI code.
-/// Recreate for each new round; use one shared HostRevision and grace tracker.
-/// Funding still requires the active players' explicit approvals.
+/// Host-owned control point for the current round. Recreate per round,
+/// sharing the same revision and grace tracker with other host components.
 class HostGameLoop {
   final BlackjackSession session;
   final HostSessionCoordinator coordinator;
@@ -25,23 +25,22 @@ class HostGameLoop {
     if (!identical(coordinator.session, session)) {
       throw ArgumentError('Coordinator must manage this session');
     }
-    disconnectExpiry = HostDisconnectExpiry(
-        grace, departures, coordinator.revisions);
-    cleanup = HostRoundCleanup(
-        session, departures, grace, coordinator.revisions);
+    disconnectExpiry = HostDisconnectExpiry(grace, departures, coordinator.revisions);
+    cleanup = HostRoundCleanup(session, departures, grace, coordinator.revisions);
   }
 
-  static dynamic _requireRound(BlackjackSession session) {
+  static FundedRound _requireRound(BlackjackSession session) {
     final round = session.currentRound;
-    if (round == null) throw StateError('No current round');
+    if (round == null) {
+      throw StateError('No current round');
+    }
     return round;
   }
 
   HostRevision get revisions => coordinator.revisions;
   HostSettlementRecovery? get recovery => _recovery;
 
-  /// Apply player decision timers and expired reconnect windows.
-  /// Does not automatically approve charges to connected players.
+  /// Enforce timers and mark expired players. No unapproved charges.
   void poll() {
     if (_closedRound) return;
     coordinator.poll();
@@ -49,8 +48,6 @@ class HostGameLoop {
     _syncRecovery();
   }
 
-  /// Create a fresh recovery decision window for each pending settlement,
-  /// including a separate window if a side bet settles before the main hand.
   HostSettlementRecovery? _syncRecovery() {
     final round = session.currentRound;
     if (round == null || !round.isSettlementPending) {
@@ -59,19 +56,21 @@ class HostGameLoop {
     }
     if (_recovery == null || _recovery!.isCompleted) {
       _recovery = HostSettlementRecovery(round);
-      for (final entry in departures.pending.entries) {
-        if (entry.value == DeferredDepartureReason.expiredDisconnect) {
-          _recovery!.expireDisconnectedPlayer(entry.key);
-        } else {
-          _recovery!.forfeitAndLeave(entry.key);
-        }
+    }
+    // A grace window may expire AFTER a recovery window was opened.
+    // Apply newly departed players to that same funding calculation.
+    for (final entry in departures.pending.entries) {
+      if (_recovery!.pendingDepartureIds.contains(entry.key)) continue;
+      if (entry.value == DeferredDepartureReason.expiredDisconnect) {
+        _recovery!.expireDisconnectedPlayer(entry.key);
+      } else {
+        _recovery!.forfeitAndLeave(entry.key);
       }
     }
     return _recovery;
   }
 
-  /// Host calls this after an authenticated player explicitly chooses
-  /// Forfeit & Leave. It is not the normal Color Up action.
+  /// Explicit, authenticated Forfeit & Leave. Never ordinary Color Up.
   void forfeitAndLeave(String playerId) {
     final recovery = _syncRecovery();
     if (recovery == null) {
@@ -82,7 +81,7 @@ class HostGameLoop {
     revisions.advance();
   }
 
-  /// Only settle once the current plan is fully funded and approved.
+  /// Commits only a fully funded, approved plan.
   bool settleIfApproved() {
     final recovery = _syncRecovery();
     if (recovery == null || !recovery.canCommit) return false;
@@ -92,8 +91,7 @@ class HostGameLoop {
     return true;
   }
 
-  /// Once all wagers are settled, finish the round and remove departures.
-  /// Returns null if the round is not ready yet.
+  /// Close and remove players only once every wager is settled.
   Map<String, int>? finishIfReady() {
     if (_closedRound || session.phase != SessionPhase.roundSettled) return null;
     final shares = cleanup.finish();
