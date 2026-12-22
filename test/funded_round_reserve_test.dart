@@ -26,7 +26,7 @@ void main() {
 
   test('unaffordable zero-floor settlement leaves escrow intact', () {
     final pool = PoolLedger(minimumBetUnits: 5);
-    pool.join('p', isHuman: true, balanceUnits: 15);
+    pool.join('p', isHuman: true, balanceUnits: 20);
     final funded = FundedRound(pool, winningRound(), {'p': 15});
     funded.start();
     funded.act('p', PlayerAction.stand);
