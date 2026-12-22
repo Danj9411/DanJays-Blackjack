@@ -87,7 +87,7 @@ class BlackjackWelcomeScreen extends StatelessWidget {
                         ),
                       ),
                       SizedBox(height: layout.controlSpacing),
-                      const Text(
+                      Text(
                         '♠  ♥  ♦  ♣',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 19, color: gold),
