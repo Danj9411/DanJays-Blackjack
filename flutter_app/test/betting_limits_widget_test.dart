@@ -10,7 +10,8 @@ void main() {
     expect(find.text('TABLE MIN \$1.25'), findsOneWidget);
     expect(find.text('TABLE MAX NO LIMIT'), findsOneWidget);
     expect(find.text('Your Bankroll: \$997.50'), findsOneWidget);
-    expect(find.text('Smallest chip: \$0.25'), findsOneWidget);
+    expect(find.byKey(const ValueKey('chip-1')), findsOneWidget);
+    expect(find.text('Smallest chip: \$0.25'), findsNothing);
     expect(find.textContaining('Shared Pot:'), findsNothing);
     expect(find.textContaining('Maximum affordable wager:'), findsNothing);
 
