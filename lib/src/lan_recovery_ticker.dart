@@ -7,9 +7,13 @@ import 'lan_round_recovery.dart';
 class LanRecoveryTicker {
   final LanRoundRecovery recovery;
   final Duration interval;
+  final void Function()? afterRoundClosed;
   Timer? _timer;
 
-  LanRecoveryTicker(this.recovery, {this.interval = const Duration(seconds: 1)}) {
+  LanRecoveryTicker(this.recovery, {
+    this.interval = const Duration(seconds: 1),
+    this.afterRoundClosed,
+  }) {
     if (interval <= Duration.zero) {
       throw ArgumentError.value(interval, 'interval', 'Must be positive');
     }
@@ -17,10 +21,11 @@ class LanRecoveryTicker {
 
   bool get isRunning => _timer?.isActive ?? false;
 
-  /// One deterministic host check; also usable without a real timer in tests.
+  /// Only a successfully closed round triggers the next-round callback.
   void tick() {
     recovery.poll();
-    recovery.finishIfReady();
+    final closed = recovery.finishIfReady();
+    if (closed != null) afterRoundClosed?.call();
   }
 
   /// Idempotent: repeated starts do not create extra timers.

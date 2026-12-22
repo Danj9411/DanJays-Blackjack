@@ -36,7 +36,20 @@ class LanManagedSessionHost {
     final coordinator = HostSessionCoordinator(
         session, revisions: sharedCommands.revisions);
     final ticker = LanRecoveryTicker(
-        LanRoundRecovery(session, coordinator, policy), interval: checkInterval);
+      LanRoundRecovery(session, coordinator, policy),
+      interval: checkInterval,
+      afterRoundClosed: () {
+        // Cleanup has already removed expired seats. Never open betting with
+        // an underfunded reserve or with an invalid table configuration.
+        final pool = session.pool;
+        if (pool.isClosed || pool.needsReplenishment || pool.isBetting ||
+            session.currentRound != null) return;
+        final seats = pool.members.map((member) => member.id).toList();
+        if (seats.isEmpty || seats.length > session.config.maxSeats ||
+            (seats.length > 2 && session.config.decks < 2)) return;
+        coordinator.openBetting(seats);
+      },
+    );
     final host = await LanSessionHost.start(session,
         address: address,
         port: port,
