@@ -125,45 +125,50 @@ class BlackjackTableScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: CasinoPalette.classicGreen.tableBackground,
       appBar: AppBar(title: const Text('Local Blackjack Table'),
-        backgroundColor: CasinoPalette.classicGreen.tableBackground),
-      body: SafeArea(child: Center(child: SingleChildScrollView(
-        padding: EdgeInsets.all(layout.contentPadding),
-        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 900),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Wrap(key: const ValueKey('table-header'),
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 24, runSpacing: 6, children: [
-                if (minimumBetUnits != null)
-                  Wrap(key: const ValueKey('table-limits'),
-                    spacing: 18, runSpacing: 6, children: [
-                      Text('TABLE MIN ${money(minimumBetUnits!)}',
-                        style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
-                      Text('TABLE MAX ${maximumBetUnits == null ? 'NO LIMIT' : money(maximumBetUnits!)}',
-                        style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
-                    ]),
-                Text(snapshot == null ? 'Your Bankroll: Not started'
-                    : 'Your Bankroll: ${money(snapshot.viewerBalanceUnits)}',
-                  key: const ValueKey('player-bankroll'),
-                  style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
-              ]),
-            SizedBox(height: layout.controlSpacing),
-            DealerFeltArea(
-              cards: snapshot?.dealerCards ?? const <CardFace>[],
-              hiddenCount: snapshot?.hiddenDealerCardCount ?? 0,
-              finalTotal: snapshot?.dealerFinalTotal,
-              finalSoft: snapshot?.dealerFinalSoft ?? false),
-            SizedBox(height: layout.controlSpacing),
-            CrescentSeating(player: localSeat, aiPresent: otherIds.isNotEmpty,
-              assignments: assignments, onEmptySeatTap: onEmptySeatTap),
-            SizedBox(height: layout.controlSpacing),
-            if (controls != null) controls! else
-              Text(snapshot?.phase == SessionPhase.betting
-                ? 'Betting open: choose a wager in the next step.'
-                : 'Betting and dealing are coming next.'),
-          ]),
-        ),
-      ))),
+        backgroundColor: CasinoPalette.classicGreen.tableBackground,
+        actions: [Padding(padding: const EdgeInsets.only(right: 16),
+          child: Center(child: Text(snapshot == null
+              ? 'Your Bankroll: Not started'
+              : 'Your Bankroll: ${money(snapshot.viewerBalanceUnits)}',
+            key: const ValueKey('player-bankroll'),
+            style: TextStyle(color: gold, fontWeight: FontWeight.bold))))]),
+      body: SafeArea(child: Stack(children: [
+        Positioned.fill(child: SingleChildScrollView(
+          padding: EdgeInsets.all(layout.contentPadding),
+          child: Center(child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 900),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (minimumBetUnits != null) ...[
+                Center(child: Wrap(key: const ValueKey('table-limits'),
+                  alignment: WrapAlignment.center,
+                  spacing: 18, runSpacing: 6, children: [
+                    Text('TABLE MIN ${money(minimumBetUnits!)}',
+                      style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+                    Text('TABLE MAX ${maximumBetUnits == null ? 'NO LIMIT' : money(maximumBetUnits!)}',
+                      style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+                  ])),
+                SizedBox(height: layout.controlSpacing),
+              ],
+              DealerFeltArea(
+                cards: snapshot?.dealerCards ?? const <CardFace>[],
+                hiddenCount: snapshot?.hiddenDealerCardCount ?? 0,
+                finalTotal: snapshot?.dealerFinalTotal,
+                finalSoft: snapshot?.dealerFinalSoft ?? false),
+              SizedBox(height: layout.controlSpacing),
+              CrescentSeating(player: localSeat, aiPresent: otherIds.isNotEmpty,
+                assignments: assignments, onEmptySeatTap: onEmptySeatTap),
+              // Reserve scroll room for a crowded table, but never put controls
+              // below the table in the scrolling column.
+              if (controls != null) const SizedBox(height: 160),
+            ]),
+          )),
+        )),
+        if (controls != null)
+          Positioned(left: 12, right: 12, bottom: 8,
+            child: Center(child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: controls!))),
+      ])),
     );
   }
 }
