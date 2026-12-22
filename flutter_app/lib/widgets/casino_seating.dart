@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/casino_theme.dart';
 
 /// Desktop seats share one card footprint and one betting-circle size.
-/// This is applied inside the scaled crescent, never to compact seats.
 class _UniformSeatGeometry extends InheritedWidget {
   const _UniformSeatGeometry({required super.child});
   static bool enabled(BuildContext context) =>
@@ -30,7 +29,9 @@ class CasinoSeat extends StatelessWidget {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (child != null) ...[
           if (uniform)
-            SizedBox(width: 180,
+            // Bound BOTH axes. A long hand must scale inside its card area,
+            // not push the betting circle outside the fixed 180px seat.
+            SizedBox(width: 180, height: 88,
               child: FittedBox(fit: BoxFit.scaleDown, child: child!))
           else
             child!,
@@ -142,8 +143,6 @@ class CrescentSeating extends StatelessWidget {
 
       const horizontal = <double>[0.0, 0.12, 0.25, 0.50, 0.75, 0.88, 1.0];
       const vertical = <double>[0.0, 0.20, 0.43, 0.57, 0.43, 0.20, 0.0];
-      // Scale the entire 900x500 layout as one unit. No seat can grow
-      // independently or stretch its betting circle relative to neighbors.
       final scale = (availableWidth / 900).clamp(1.0, 1.6);
       final scaledWidth = 900.0 * scale;
       final scaledHeight = 500.0 * scale;
