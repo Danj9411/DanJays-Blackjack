@@ -3,12 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/casino_theme.dart';
 
-/// Displays a public card face or an opaque card back.
-/// Only [CardFace] is accepted; hidden cards have no face data.
+/// A traditional card face or an opaque back, using only public card data.
 class BlackjackCardWidget extends StatelessWidget {
   const BlackjackCardWidget.face(CardFace card, {super.key, this.compact = false})
       : face = card, faceDown = false;
-
   const BlackjackCardWidget.back({super.key, this.compact = false})
       : face = null, faceDown = true;
 
@@ -39,14 +37,13 @@ class BlackjackCardWidget extends StatelessWidget {
         : const Color(0xFF161616);
     final label = hidden ? 'Face-down card'
         : '${card!.rank.name} of ${card.suit.name}';
-
     return Semantics(
       label: label,
       child: ExcludeSemantics(
         child: Container(
           width: compact ? 56 : 76,
           height: compact ? 80 : 108,
-          alignment: compact ? Alignment.topLeft : Alignment.center,
+          alignment: Alignment.center,
           decoration: BoxDecoration(
             color: hidden ? const Color(0xFF163B63) : const Color(0xFFFFFCF5),
             border: Border.all(color: CasinoPalette.classicGreen.accent,
@@ -54,26 +51,18 @@ class BlackjackCardWidget extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
           ),
           child: hidden
-              ? Icon(Icons.style,
-                  size: compact ? 25 : 36,
+              ? Icon(Icons.style, size: compact ? 25 : 36,
                   color: CasinoPalette.classicGreen.accent)
-              : Padding(
-                  padding: EdgeInsets.only(left: compact ? 5 : 0,
-                    top: compact ? 5 : 0),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: compact
-                        ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(rankLabel(card!.rank),
-                        style: TextStyle(fontSize: compact ? 17 : 28,
-                          fontWeight: FontWeight.bold, color: ink)),
-                      Text(suitSymbol(card.suit),
-                        style: TextStyle(fontSize: compact ? 16 : 30,
-                          color: ink)),
-                    ],
-                  ),
+              : Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(rankLabel(card!.rank),
+                      style: TextStyle(fontSize: compact ? 20 : 28,
+                        fontWeight: FontWeight.bold, color: ink)),
+                    Text(suitSymbol(card.suit),
+                      style: TextStyle(fontSize: compact ? 22 : 30,
+                        color: ink)),
+                  ],
                 ),
         ),
       ),
