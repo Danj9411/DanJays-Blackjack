@@ -47,7 +47,9 @@ void main() {
     await tester.pump();
     expect(find.text('Place Bet & Deal'), findsNothing);
     expect(find.text('No cards dealt'), findsNothing);
-    expect(find.text('Finish settlement before leaving the table.'), findsOneWidget);
+    expect(find.text('Finish settlement before leaving the table.'), findsNothing);
+    expect(find.byType(PopScope), findsOneWidget);
+    expect(tester.widget<PopScope<dynamic>>(find.byType(PopScope)).canPop, isFalse);
   });
 
   testWidgets('back button returns to welcome screen', (tester) async {
