@@ -34,9 +34,8 @@ class SettlementRecoveryPlan {
   bool get hasNoRemainingPlayers => contributions.isEmpty ||
       requiresAddFundsOrForfeitAndLeave.isEmpty && uncoveredUnits > 0;
 
-  /// Recompute from the current participant balances/statuses after each
-  /// Add Funds or Forfeit & Leave choice. No prior contribution is charged
-  /// by this planner, preventing double debits during cascading decisions.
+  /// Recompute from current balances/statuses after each Add Funds or
+  /// Forfeit & Leave choice. Planning never charges participants.
   static SettlementRecoveryPlan calculate(int shortfallUnits,
       List<SettlementRecoveryMember> members) {
     if (shortfallUnits < 0) {
@@ -57,21 +56,22 @@ class SettlementRecoveryPlan {
     final contributions = <String, int>{for (final m in members) m.playerId: 0};
     var remaining = shortfallUnits;
     var eligible = members.toList();
-    // Equal allocation, with automatic caps for expired disconnects and
-    // players who explicitly chose Forfeit & Leave. Active players are never
-    // silently capped: insufficient funds require an explicit choice.
+    // Automatically cap expired disconnects and explicit forfeitures. Active
+    // participants whose proposed amount exceeds their balance must choose.
     while (remaining > 0 && eligible.isNotEmpty) {
       final each = (remaining + eligible.length - 1) ~/ eligible.length;
       final capped = eligible.where((m) =>
           m.status != SettlementRecoveryStatus.active &&
           m.availableUnits - contributions[m.playerId]! < each).toList();
       if (capped.isEmpty) {
-        // Allocate any rounding remainder deterministically in seat order.
-        for (final member in eligible) {
-          final payment = remaining < each ? remaining : each;
+        final base = remaining ~/ eligible.length;
+        final extra = remaining % eligible.length;
+        for (var i = 0; i < eligible.length; i++) {
+          final member = eligible[i];
+          final payment = base + (i < extra ? 1 : 0);
           contributions[member.playerId] = contributions[member.playerId]! + payment;
-          remaining -= payment;
         }
+        remaining = 0;
         break;
       }
       for (final member in capped) {
