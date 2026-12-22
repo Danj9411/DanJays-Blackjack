@@ -7,6 +7,7 @@ import '../widgets/casino_seating.dart';
 import '../widgets/dealer_felt_area.dart';
 import '../widgets/hand_result_label.dart';
 import '../widgets/participant_hand_display.dart';
+import '../widgets/table_scene_controls.dart';
 
 /// Uses only the player-specific public projection, never the mutable engine.
 class BlackjackTableScreen extends StatelessWidget {
@@ -132,45 +133,42 @@ class BlackjackTableScreen extends StatelessWidget {
               : 'Your Bankroll: ${money(snapshot.viewerBalanceUnits)}',
             key: const ValueKey('player-bankroll'),
             style: TextStyle(color: gold, fontWeight: FontWeight.bold))))]),
-      // The table scrolls inside its own space. The dock has its own space
-      // below it, so buttons cannot obscure seats or intercept seat taps.
-      body: SafeArea(child: Column(children: [
-        Expanded(child: SingleChildScrollView(
-          key: const ValueKey('table-scroll-region'),
-          padding: EdgeInsets.all(layout.contentPadding),
-          child: Center(child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1600),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              if (minimumBetUnits != null) ...[
-                Center(child: Wrap(key: const ValueKey('table-limits'),
-                  alignment: WrapAlignment.center,
-                  spacing: 18, runSpacing: 6, children: [
-                    Text('TABLE MIN ${money(minimumBetUnits!)}',
-                      style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
-                    Text('TABLE MAX ${maximumBetUnits == null ? 'NO LIMIT' : money(maximumBetUnits!)}',
-                      style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
-                  ])),
-                SizedBox(height: layout.controlSpacing),
-              ],
-              DealerFeltArea(
-                cards: snapshot?.dealerCards ?? const <CardFace>[],
-                hiddenCount: snapshot?.hiddenDealerCardCount ?? 0,
-                finalTotal: snapshot?.dealerFinalTotal,
-                finalSoft: snapshot?.dealerFinalSoft ?? false),
+      // Seats and controls are in the same scrollable table coordinate space.
+      // Tall windows add space BELOW them, never between them.
+      body: SafeArea(child: SingleChildScrollView(
+        key: const ValueKey('table-scroll-region'),
+        padding: EdgeInsets.all(layout.contentPadding),
+        child: Center(child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1600),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (minimumBetUnits != null) ...[
+              Center(child: Wrap(key: const ValueKey('table-limits'),
+                alignment: WrapAlignment.center,
+                spacing: 18, runSpacing: 6, children: [
+                  Text('TABLE MIN ${money(minimumBetUnits!)}',
+                    style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+                  Text('TABLE MAX ${maximumBetUnits == null ? 'NO LIMIT' : money(maximumBetUnits!)}',
+                    style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+                ])),
               SizedBox(height: layout.controlSpacing),
-              CrescentSeating(player: localSeat, aiPresent: otherIds.isNotEmpty,
-                assignments: assignments, onEmptySeatTap: onEmptySeatTap),
-            ]),
-          )),
+            ],
+            DealerFeltArea(
+              cards: snapshot?.dealerCards ?? const <CardFace>[],
+              hiddenCount: snapshot?.hiddenDealerCardCount ?? 0,
+              finalTotal: snapshot?.dealerFinalTotal,
+              finalSoft: snapshot?.dealerFinalSoft ?? false),
+            SizedBox(height: layout.controlSpacing),
+            CrescentSeating(player: localSeat, aiPresent: otherIds.isNotEmpty,
+              assignments: assignments, onEmptySeatTap: onEmptySeatTap),
+            if (controls != null) ...[
+              const SizedBox(height: 8),
+              Padding(key: const ValueKey('protected-control-region'),
+                padding: const EdgeInsets.only(bottom: 8),
+                child: TableSceneControls(controls: controls!)),
+            ],
+          ]),
         )),
-        if (controls != null)
-          Padding(key: const ValueKey('protected-control-region'),
-            padding: EdgeInsets.fromLTRB(layout.contentPadding, 4,
-              layout.contentPadding, 8),
-            child: Center(child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1600),
-              child: controls!))),
-      ])),
+      )),
     );
   }
 }
