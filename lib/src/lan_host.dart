@@ -5,17 +5,19 @@ import 'lan_invites.dart';
 import 'lan_table_snapshot.dart';
 import 'table_projection.dart';
 
-/// LAN transport for invitation admission and read-only player table views.
-/// Player actions are not accepted yet.
+/// The host binds each connection to an invited seat. No client player ID is trusted.
 class LanHost {
   final ServerSocket _server;
   final LanInvites invites;
   final TableView Function(String playerId)? tableForPlayer;
+  final int Function()? currentRevision;
+  final Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitAction;
   final Set<Socket> _clients = {};
   final Map<Socket, String> _seats = {};
   bool _closed = false;
 
-  LanHost._(this._server, this.invites, this.tableForPlayer) {
+  LanHost._(this._server, this.invites, this.tableForPlayer,
+      this.currentRevision, this.submitAction) {
     _server.listen(_accept);
   }
 
@@ -29,13 +31,13 @@ class LanHost {
     int port = 0,
     LanInvites? invites,
     TableView Function(String playerId)? tableForPlayer,
+    int Function()? currentRevision,
+    Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitAction,
   }) async {
-    if (port < 0 || port > 65535) {
-      throw ArgumentError.value(port, 'port');
-    }
-    final server = await ServerSocket.bind(
-        address ?? InternetAddress.loopbackIPv4, port);
-    return LanHost._(server, invites ?? LanInvites(), tableForPlayer);
+    if (port < 0 || port > 65535) throw ArgumentError.value(port, 'port');
+    final server = await ServerSocket.bind(address ?? InternetAddress.loopbackIPv4, port);
+    return LanHost._(server, invites ?? LanInvites(), tableForPlayer,
+        currentRevision, submitAction);
   }
 
   void _accept(Socket socket) {
@@ -78,8 +80,19 @@ class LanHost {
             } else if (tableForPlayer == null) {
               reply = {'type': 'error', 'message': 'Table unavailable'};
             } else {
-              // The host supplies the identity, never the requesting client.
               reply = LanTableSnapshot.encode(tableForPlayer!(playerId));
+              if (currentRevision != null) reply['revision'] = currentRevision!();
+            }
+          } else if (request['type'] == 'action' && request.length == 4 &&
+              request['commandId'] is String && request['expectedRevision'] is int &&
+              request['move'] is String) {
+            final playerId = _seats[socket];
+            if (playerId == null) {
+              reply = {'type': 'error', 'message': 'Join required'};
+            } else if (submitAction == null) {
+              reply = {'type': 'error', 'message': 'Actions unavailable'};
+            } else {
+              reply = submitAction!(playerId, request);
             }
           } else {
             reply = {'type': 'error', 'message': 'Unsupported request'};
@@ -87,9 +100,9 @@ class LanHost {
         } on FormatException {
           reply = {'type': 'error', 'message': 'Invalid JSON'};
         } on ArgumentError {
-          reply = {'type': 'error', 'message': 'Table unavailable'};
+          reply = {'type': 'error', 'message': 'Invalid request'};
         } on StateError {
-          reply = {'type': 'error', 'message': 'Table unavailable'};
+          reply = {'type': 'error', 'message': 'Action rejected'};
         }
         socket.write('${jsonEncode(reply)}\n');
       },
@@ -105,9 +118,7 @@ class LanHost {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
-    for (final socket in _clients.toList()) {
-      socket.destroy();
-    }
+    for (final socket in _clients.toList()) socket.destroy();
     _clients.clear();
     _seats.clear();
     await _server.close();
