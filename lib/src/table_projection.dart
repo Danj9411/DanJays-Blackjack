@@ -38,8 +38,6 @@ class SeatView {
 }
 
 /// Read-only snapshot intended for a single authenticated player.
-/// This is not a transport/authentication layer: callers must authenticate
-/// viewerId before sending the resulting projection over a network.
 class TableView {
   final SessionPhase phase;
   final int roundNumber;
@@ -85,8 +83,7 @@ class TableView {
 }
 
 class TableProjection {
-  /// Net result for the main wager, excluding any separate insurance/side bets.
-  /// Mirrors the quarter-unit payout rules of WagerLedger.
+  /// Net result for the main wager, excluding insurance and side bets.
   static int netMainResult(int stake, WagerOutcome outcome) {
     final payout = switch (outcome) {
       WagerOutcome.blackjack => stake + (stake * 3 ~/ 2),
@@ -117,7 +114,6 @@ class TableProjection {
     final canShowResults = funded?.isSettled == true &&
         session.phase == SessionPhase.roundSettled && hiddenCount == 0;
     final outcomes = canShowResults ? round!.outcomes() : null;
-    // Never calculate a final dealer total from a hidden hole card.
     final finalDealerValue = canShowResults ? evaluateHand(round!.dealerCards) : null;
     return TableView(
       phase: session.phase,
@@ -144,17 +140,18 @@ class TableProjection {
                     finished: seat.hands[i].finished,
                     surrendered: seat.hands[i].surrendered,
                     doubled: seat.hands[i].doubled,
-                    total: seat.seatId == viewerId ? seat.hands[i].value.total : null,
-                    isSoft: seat.seatId == viewerId && seat.hands[i].value.isSoft,
-                    wagerUnits: seat.seatId != viewerId ? null :
-                        (ledger?.escrow[seat.hands[i].id] ??
-                            ((funded?.stakes[viewerId] ?? 0) *
-                                (seat.hands[i].doubled ? 2 : 1))),
-                    settledOutcome: seat.seatId != viewerId || outcomes == null ? null :
+                    // All player cards and hand totals are public at the table.
+                    total: seat.hands[i].value.total,
+                    isSoft: seat.hands[i].value.isSoft,
+                    wagerUnits: ledger?.escrow[seat.hands[i].id] ??
+                        ((funded?.stakes[seat.seatId] ?? 0) *
+                            (seat.hands[i].doubled ? 2 : 1)),
+                    // Results remain hidden until settlement and dealer reveal.
+                    settledOutcome: outcomes == null ? null :
                         _mainOutcome(outcomes[seat.seatId]![i], funded!, seat.seatId, i),
-                    netResultUnits: seat.seatId != viewerId || outcomes == null ? null :
+                    netResultUnits: outcomes == null ? null :
                         netMainResult(
-                            (funded!.stakes[viewerId] ?? 0) *
+                            (funded!.stakes[seat.seatId] ?? 0) *
                                 (seat.hands[i].doubled ? 2 : 1),
                             _mainOutcome(outcomes[seat.seatId]![i], funded, seat.seatId, i))),
             ])),
