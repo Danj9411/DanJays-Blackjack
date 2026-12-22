@@ -68,7 +68,6 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
   Widget build(BuildContext context) {
     final game = widget.game;
     final view = game.playerView;
-    final gold = CasinoPalette.classicGreen.accent;
     final controls = <Widget>[];
 
     if (view.phase == SessionPhase.betting) {
@@ -115,7 +114,6 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
       if (view.availableActions.isEmpty) {
         controls.add(const Text('Waiting for another player.'));
       }
-      // The highlighted hand already identifies the active decision target.
       for (final action in PlayerAction.values) {
         if (!view.availableActions.contains(action)) continue;
         controls.add(BlackjackActionButton(
@@ -163,11 +161,6 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
             if (_error != null) ...[
               const SizedBox(height: 8),
               Text(_error!, style: const TextStyle(color: Color(0xFFFFB4AB))),
-            ],
-            if (!game.canLeave) ...[
-              const SizedBox(height: 8),
-              Text('Finish settlement before leaving the table.',
-                  style: TextStyle(color: gold)),
             ],
           ],
         ),
