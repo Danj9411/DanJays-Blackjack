@@ -84,6 +84,15 @@ class PoolLedger {
     return ledger;
   }
 
+  /// Abort a failed betting-window initialization without copying uncommitted
+  /// wager changes into the pool. Only the active ledger can be aborted.
+  void abortBetting(WagerLedger ledger) {
+    if (!identical(_activeWagers, ledger)) {
+      throw StateError('Not the active betting window');
+    }
+    _activeWagers = null;
+  }
+
   /// Atomically copy the fully settled wager window back to the pool.
   /// A window with outstanding escrow cannot be committed.
   void finishBetting(WagerLedger ledger) {

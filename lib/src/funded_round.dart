@@ -51,8 +51,11 @@ class FundedRound {
     if (results == null || _settled || round.phase != RoundPhase.finished) {
       throw StateError('No completed round awaiting settlement');
     }
-    final each = wagers.settleWithEqualFunding(results);
-    pool.finishBetting(wagers);
+    final each = wagers.transaction(() {
+      final contribution = wagers.settleWithEqualFunding(results);
+      pool.finishBetting(wagers);
+      return contribution;
+    });
     _pendingResults = null;
     _settled = true;
     return each;
@@ -81,13 +84,24 @@ class FundedRound {
       }
     }
     final ledger = pool.beginBetting();
-    for (final seat in round.seats) {
-      ledger.place(seat.seatId, seat.hands.first.id, stakes[seat.seatId]!);
+    try {
+      ledger.transaction(() => round.transaction(() {
+        for (final seat in round.seats) {
+          ledger.place(seat.seatId, seat.hands.first.id, stakes[seat.seatId]!);
+        }
+        _wagers = ledger;
+        round.start(offerInsurance: true);
+        _insuranceOffered = isInsuranceDecision;
+        _settleIfFinished();
+      }));
+    } catch (_) {
+      _wagers = null;
+      _insuranceOffered = false;
+      _pendingResults = null;
+      _settled = false;
+      pool.abortBetting(ledger);
+      rethrow;
     }
-    _wagers = ledger;
-    round.start(offerInsurance: true);
-    _insuranceOffered = isInsuranceDecision;
-    _settleIfFinished();
   }
 
   void chooseInsurance(String playerId, InsuranceChoice choice) {
