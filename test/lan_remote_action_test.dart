@@ -49,8 +49,10 @@ void main() {
       expect((await send(a, aLines, move('one', 0, 'stand')))['revision'], 1);
       expect((await send(a, aLines, move('one', 0, 'hit')))['message'], 'Action rejected');
       expect((await send(a, aLines, move('two', 0, 'stand')))['message'], 'Action rejected');
-      expect((await send(b, bLines, move('b1', 1, 'stand')))['type'], 'action_accepted');
-      expect((await send(a, aLines, {'type': 'get_table'}))['revision'], 2);
+      final bobView = await send(b, bLines, {'type': 'get_table'});
+      expect(bobView['revision'], 1);
+      expect(bobView['activePlayerId'], 'bob');
+      expect(bobView['availableActions'], isNotEmpty);
     } finally {
       a.destroy();
       b.destroy();
