@@ -13,11 +13,16 @@ void main() {
     expect(game.session.submittedBets, isEmpty);
     expect(view.potUnits, 20);
     expect(view.viewerBalanceUnits, 3990);
+    expect(game.minimumBetUnits, 5);
+    expect(game.smallestChipUnits, 1);
+    expect(game.affordableBetUnits, 3990);
+    expect(game.activeHumanHandId, isNull);
   });
 
   test('invalid bet cannot deal cards or move money', () {
     final game = LocalGameSession.create();
     expect(() => game.betAndDeal(0), throwsArgumentError);
+    expect(() => game.betAndDeal(3991), throwsArgumentError);
     expect(game.playerView.phase, SessionPhase.betting);
     expect(game.playerView.potUnits, 20);
     expect(game.playerView.dealerCards, isEmpty);
@@ -34,6 +39,9 @@ void main() {
     expect(view.seats.singleWhere((seat) => seat.playerId == LocalGameSession.playerId)
         .hands.first.cards, isNotEmpty);
     expect(game.canLeave, isFalse);
+    if (view.availableActions.isNotEmpty) {
+      expect(game.activeHumanHandId, isNotNull);
+    }
   });
 
   test('canceling unsubmitted betting leaves balances unchanged', () {

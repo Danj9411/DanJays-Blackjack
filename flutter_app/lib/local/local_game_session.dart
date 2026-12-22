@@ -26,10 +26,27 @@ class LocalGameSession {
   bool get canLeave => session.currentRound == null;
   int get minimumBetUnits => session.pool.minimumBetUnits;
 
-  /// Amounts are integer quarter-dollar units. The backend validates funds.
+  /// Chip sizes are expressed in the backend's quarter-dollar units.
+  /// The current local table has a quarter-dollar chip as its smallest chip.
+  int get smallestChipUnits => 1;
+
+  /// No separate table maximum exists in the current backend. This is the
+  /// player's affordable limit, NOT a configured table maximum.
+  int get affordableBetUnits => playerView.viewerBalanceUnits;
+
+  /// Only the local host reads the current active hand; the UI receives its ID.
+  String? get activeHumanHandId {
+    final round = session.currentRound?.round;
+    if (round?.activeSeat?.seatId != playerId) return null;
+    return round?.activeHand?.id;
+  }
+
   void betAndDeal(int units) {
     if (session.phase != SessionPhase.betting) {
       throw StateError('Betting is not open');
+    }
+    if (units % smallestChipUnits != 0 || units > affordableBetUnits) {
+      throw ArgumentError.value(units, 'units', 'Invalid chip increment or unaffordable wager');
     }
     session.submitBet(playerId, units);
     _bot.betAndReady();
@@ -37,7 +54,6 @@ class LocalGameSession {
     advanceBot();
   }
 
-  /// Only the host runs AI decisions. Never auto-decide for the human.
   void advanceBot() {
     for (var step = 0; step < 100; step++) {
       if (session.phase == SessionPhase.insuranceDecision &&
@@ -81,7 +97,6 @@ class LocalGameSession {
     advanceBot();
   }
 
-  /// Local host funding uses the backend's atomic equal-contribution check.
   void fundSettlement() {
     if (session.phase != SessionPhase.settlementPending) {
       throw StateError('No settlement is pending');

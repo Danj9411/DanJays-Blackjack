@@ -12,11 +12,13 @@ class BlackjackTableScreen extends StatelessWidget {
     this.view,
     this.viewerId,
     this.controls,
+    this.activeHandId,
   }) : assert(view == null || viewerId != null);
 
   final TableView? view;
   final String? viewerId;
   final Widget? controls;
+  final String? activeHandId;
 
   static String money(int units) => '\$${(units / 4).toStringAsFixed(2)}';
 
@@ -29,6 +31,7 @@ class BlackjackTableScreen extends StatelessWidget {
     final viewerSeats = snapshot == null
         ? const <SeatView>[]
         : snapshot.seats.where((seat) => seat.playerId == viewerId).toList();
+    final hands = [for (final seat in viewerSeats) ...seat.hands];
 
     Widget area(String heading, Widget contents) => Container(
           width: double.infinity,
@@ -87,19 +90,37 @@ class BlackjackTableScreen extends StatelessWidget {
                   SizedBox(height: layout.controlSpacing),
                   area(
                     'Player',
-                    viewerSeats.isEmpty ||
-                            viewerSeats.every((seat) => seat.hands.isEmpty)
+                    hands.isEmpty
                         ? const Text('No cards dealt')
-                        : Column(
+                        : Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.start,
+                            spacing: 12,
+                            runSpacing: 12,
                             children: [
-                              for (final seat in viewerSeats)
-                                for (final hand in seat.hands) ...[
-                                  BlackjackCardRow(
-                                    cards: hand.cards,
-                                    compact: compact,
+                              for (var i = 0; i < hands.length; i++)
+                                Container(
+                                  key: ValueKey('hand-${hands[i].handId}'),
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    border: Border.all(
+                                      color: activeHandId == hands[i].handId
+                                          ? gold
+                                          : const Color(0x55777777),
+                                      width: activeHandId == hands[i].handId ? 3 : 1,
+                                    ),
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
-                                  SizedBox(height: layout.controlSpacing),
-                                ],
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text('Hand ${i + 1}${activeHandId == hands[i].handId ? ' - YOUR TURN' : ''}',
+                                          style: TextStyle(color: gold)),
+                                      const SizedBox(height: 6),
+                                      BlackjackCardRow(cards: hands[i].cards, compact: compact),
+                                    ],
+                                  ),
+                                ),
                             ],
                           ),
                   ),
