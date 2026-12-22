@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/casino_theme.dart';
 
-/// A seat is a reusable presentation component; the occupant can be human,
-/// AI, or absent. The game engine remains responsible for participation.
+/// Cards sit directly on felt above a circular betting spot. The seat has
+/// no enclosing panel; the betting spot is the stable visual anchor.
 class CasinoSeat extends StatelessWidget {
   const CasinoSeat({super.key, required this.label, required this.kind,
     this.child, this.active = false, this.width = 82});
@@ -15,23 +15,30 @@ class CasinoSeat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gold = CasinoPalette.classicGreen.accent;
-    return Container(
+    return SizedBox(
       key: ValueKey('seat-$label'),
       width: width,
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: active ? const Color(0x44143628) : const Color(0x160C3022),
-        border: Border.all(color: active ? gold : const Color(0x3365A387),
-          width: active ? 2 : 1),
-        borderRadius: BorderRadius.circular(12),
-      ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (child != null) ...[
+          child!,
+          const SizedBox(height: 5),
+        ],
+        Container(
+          key: ValueKey('betting-spot-$label'),
+          width: 46, height: 46,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: const Color(0x11000000),
+            border: Border.all(color: gold, width: active ? 3 : 1.5),
+          ),
+          child: active ? Icon(Icons.circle, color: gold, size: 10) : null,
+        ),
+        const SizedBox(height: 3),
         Text(label, textAlign: TextAlign.center,
           style: TextStyle(color: gold, fontSize: 12,
             fontWeight: FontWeight.bold)),
         Text(kind, textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 10)),
-        if (child != null) ...[const SizedBox(height: 4), child!],
       ]),
     );
   }
@@ -44,8 +51,8 @@ class SeatAssignment {
   final Widget occupant;
 }
 
-/// Desktop: fixed crescent. Compact: occupied seats in a single horizontal
-/// lane, with empty seats in a separate lane for touch selection.
+/// Desktop: fixed crescent. Compact: occupied seats in a horizontal lane,
+/// with empty seats in a separate lane for touch selection.
 class CrescentSeating extends StatelessWidget {
   const CrescentSeating({super.key, required this.player,
     required this.aiPresent, this.aiActive = false, this.aiCards,
@@ -112,7 +119,7 @@ class CrescentSeating extends StatelessWidget {
                           child: seat)))]))),
             if (empties.isNotEmpty) ...[
               const SizedBox(height: 4),
-              SizedBox(height: 82,
+              SizedBox(height: 100,
                 child: ListView(scrollDirection: Axis.horizontal,
                   shrinkWrap: true,
                   children: [for (final seat in empties)
