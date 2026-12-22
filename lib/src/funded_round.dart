@@ -10,13 +10,22 @@ class FundedRound {
   final PoolLedger pool;
   final BlackjackRound round;
   final Map<String, int> stakes;
+
+  /// Enables the new post-payout reserve rule. Kept opt-in until the new
+  /// side-bet and contribution-pause lifecycle can service reserve shortfalls.
+  /// Existing main-hand-only rounds retain their previous settlement contract.
+  final bool enforceSettlementReserve;
+  int get _settlementReserveUnits =>
+      enforceSettlementReserve ? pool.reserveUnits : 0;
+
   final Map<String, InsuranceChoice> _choices = {};
   WagerLedger? _wagers;
   List<WagerResult>? _pendingResults;
   bool _settled = false;
   bool _insuranceOffered = false;
 
-  FundedRound(this.pool, this.round, Map<String, int> stakes)
+  FundedRound(this.pool, this.round, Map<String, int> stakes,
+      {this.enforceSettlementReserve = false})
       : stakes = Map.unmodifiable(stakes);
 
   WagerLedger get wagers {
@@ -29,7 +38,7 @@ class FundedRound {
   bool get isSettlementPending => _pendingResults != null;
   int get settlementShortfallUnits => _pendingResults == null
       ? 0 : wagers.requiredSettlementTopUpUnits(_pendingResults!,
-          reserveUnits: pool.reserveUnits);
+          reserveUnits: _settlementReserveUnits);
   int get settlementContributionPerMemberUnits {
     final shortfall = settlementShortfallUnits;
     if (shortfall == 0) return 0;
@@ -51,7 +60,7 @@ class FundedRound {
     }
     final each = wagers.transaction(() {
       final contribution = wagers.settleWithEqualFunding(results,
-          reserveUnits: pool.reserveUnits);
+          reserveUnits: _settlementReserveUnits);
       pool.finishBetting(wagers);
       return contribution;
     });
@@ -173,11 +182,11 @@ class FundedRound {
         ? InsuranceSettlement.resultsForRound(round, wagers, _choices)
         : RoundSettlement.resultsForRound(round);
     if (wagers.requiredSettlementTopUpUnits(results,
-        reserveUnits: pool.reserveUnits) > 0) {
+        reserveUnits: _settlementReserveUnits) > 0) {
       _pendingResults = results;
       return;
     }
-    wagers.settleBatch(results, reserveUnits: pool.reserveUnits);
+    wagers.settleBatch(results, reserveUnits: _settlementReserveUnits);
     pool.finishBetting(wagers);
     _settled = true;
   }
