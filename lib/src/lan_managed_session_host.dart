@@ -31,6 +31,7 @@ class LanManagedSessionHost {
     HostSessionCommands? commands,
     LanReconnectPolicy? reconnectPolicy,
     Duration checkInterval = const Duration(seconds: 1),
+    bool autoSettleApproved = false,
   }) async {
     final sharedCommands = commands ?? HostSessionCommands(session);
     if (!identical(sharedCommands.session, session)) {
@@ -45,9 +46,12 @@ class LanManagedSessionHost {
     final ticker = LanRecoveryTicker(
       recovery,
       interval: checkInterval,
+      // Opt-in. HostGameLoop refuses settlement unless the complete current
+      // contribution plan has been funded and explicitly approved.
+      settleApproved: autoSettleApproved
+          ? () => recovery.currentLoop?.settleIfApproved() ?? false
+          : null,
       afterRoundClosed: () {
-        // Cleanup has already removed expired seats. Never open betting with
-        // an underfunded reserve or with an invalid table configuration.
         final pool = session.pool;
         if (pool.isClosed || pool.needsReplenishment || pool.isBetting ||
             session.currentRound != null) {
@@ -107,7 +111,6 @@ class LanManagedSessionHost {
   InternetAddress get address => host.address;
   bool get isRunning => !_closed && ticker.isRunning;
 
-  /// Stops the timer before closing sockets, including on repeated calls.
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
