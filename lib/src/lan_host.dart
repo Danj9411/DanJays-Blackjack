@@ -1,34 +1,37 @@
 import 'dart:convert';
 import 'dart:io';
 
-/// First LAN milestone: a small, newline-delimited JSON connection server.
-/// Only health checks are allowed. NO gameplay commands, player identity,
-/// bankroll data or private table state are accepted over this socket yet.
+import 'lan_invites.dart';
+
+/// LAN transport: ping and one-time invitation admission only.
+/// No player actions, bankrolls or table projections are transmitted yet.
 class LanHost {
   final ServerSocket _server;
+  final LanInvites invites;
   final Set<Socket> _clients = {};
+  final Map<Socket, String> _seats = {};
   bool _closed = false;
 
-  LanHost._(this._server) {
+  LanHost._(this._server, this.invites) {
     _server.listen(_accept);
   }
 
   int get port => _server.port;
   InternetAddress get address => _server.address;
   int get connectionCount => _clients.length;
+  int get joinedCount => _seats.length;
 
-  /// Bind to a specific local interface. Loopback is the safest test default;
-  /// pass InternetAddress.anyIPv4 only when intentionally hosting on a LAN.
   static Future<LanHost> start({
     InternetAddress? address,
     int port = 0,
+    LanInvites? invites,
   }) async {
     if (port < 0 || port > 65535) {
       throw ArgumentError.value(port, 'port');
     }
     final server = await ServerSocket.bind(
         address ?? InternetAddress.loopbackIPv4, port);
-    return LanHost._(server);
+    return LanHost._(server, invites ?? LanInvites());
   }
 
   void _accept(Socket socket) {
@@ -37,7 +40,6 @@ class LanHost {
       return;
     }
     _clients.add(socket);
-    // Socket streams Uint8List; Utf8Decoder expects Stream<List<int>>.
     socket.cast<List<int>>().transform(utf8.decoder)
         .transform(const LineSplitter()).listen(
       (line) {
@@ -48,11 +50,25 @@ class LanHost {
         Map<String, dynamic> reply;
         try {
           final request = jsonDecode(line);
-          if (request is! Map<String, dynamic> ||
-              request['type'] != 'ping' || request.length != 1) {
+          if (request is! Map<String, dynamic>) {
             reply = {'type': 'error', 'message': 'Unsupported request'};
-          } else {
+          } else if (request['type'] == 'ping' && request.length == 1) {
             reply = {'type': 'pong', 'protocol': 1};
+          } else if (request['type'] == 'join' && request.length == 2 &&
+              request['invite'] is String) {
+            if (_seats.containsKey(socket)) {
+              reply = {'type': 'error', 'message': 'Already joined'};
+            } else {
+              final playerId = invites.redeem(request['invite'] as String);
+              if (playerId == null || _seats.containsValue(playerId)) {
+                reply = {'type': 'error', 'message': 'Invalid invitation'};
+              } else {
+                _seats[socket] = playerId;
+                reply = {'type': 'joined', 'playerId': playerId};
+              }
+            }
+          } else {
+            reply = {'type': 'error', 'message': 'Unsupported request'};
           }
         } on FormatException {
           reply = {'type': 'error', 'message': 'Invalid JSON'};
@@ -60,7 +76,10 @@ class LanHost {
         socket.write('${jsonEncode(reply)}\n');
       },
       onError: (Object _) => socket.destroy(),
-      onDone: () => _clients.remove(socket),
+      onDone: () {
+        _clients.remove(socket);
+        _seats.remove(socket);
+      },
       cancelOnError: true,
     );
   }
@@ -72,6 +91,7 @@ class LanHost {
       socket.destroy();
     }
     _clients.clear();
+    _seats.clear();
     await _server.close();
   }
 }
