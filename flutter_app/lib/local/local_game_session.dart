@@ -2,11 +2,11 @@ import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 
 import 'local_table_settings.dart';
 
-/// Local host for a human and one bot. All wagers, actions and payouts go
-/// through the existing backend. Flutter receives only a player projection.
+/// Local host for a human and configurable bots. All wagers, actions and
+/// payouts go through the backend; Flutter receives a player projection.
 class LocalGameSession {
   LocalGameSession._(this.session, this.settings) {
-    _bot = AiPlayerController(session, aiId);
+    _bots[aiId] = AiPlayerController(session, aiId);
   }
 
   static const playerId = 'you';
@@ -14,7 +14,8 @@ class LocalGameSession {
 
   final BlackjackSession session;
   final LocalTableSettings settings;
-  late final AiPlayerController _bot;
+  final Map<String, AiPlayerController> _bots = {};
+  final Map<String, int> aiSeatPositions = {aiId: 3};
 
   factory LocalGameSession.create({LocalTableSettings? settings}) {
     final chosen = settings ?? LocalTablePreferences.current;
@@ -32,6 +33,35 @@ class LocalGameSession {
     );
     session.openBetting(const [playerId, aiId]);
     return LocalGameSession._(session, chosen);
+  }
+
+  List<String> get participants => [playerId, ..._bots.keys];
+
+  /// Adds a real bot before any bets have been submitted. No financial or
+  /// round state is discarded: a nonempty betting window is rejected.
+  String addAiAtSeat(int position, {required int localSeatPosition}) {
+    if (position < 1 || position > 7 || position == localSeatPosition ||
+        aiSeatPositions.containsValue(position)) {
+      throw ArgumentError.value(position, 'position', 'Seat is not empty');
+    }
+    if (session.phase != SessionPhase.betting ||
+        session.submittedBets.isNotEmpty || session.readyPlayers.isNotEmpty ||
+        session.submittedSideBets.isNotEmpty) {
+      throw StateError('AI can only join before betting begins');
+    }
+    if (participants.length >= session.config.maxSeats) {
+      throw StateError('The table is full');
+    }
+    if (participants.length >= 2 && session.config.decks < 2) {
+      throw StateError('More than two players requires at least two decks');
+    }
+    final id = 'bot${_bots.length + 1}';
+    session.cancelBetting();
+    session.pool.join(id, isHuman: false, balanceUnits: 4000);
+    _bots[id] = AiPlayerController(session, id);
+    aiSeatPositions[id] = position;
+    session.openBetting(participants);
+    return id;
   }
 
   TableView get playerView => TableProjection.forPlayer(session, playerId);
@@ -57,19 +87,24 @@ class LocalGameSession {
       throw ArgumentError.value(units, 'units', 'Invalid chip increment, maximum or unaffordable wager');
     }
     session.submitBet(playerId, units);
-    _bot.betAndReady();
+    for (final bot in _bots.values) {
+      bot.betAndReady();
+    }
     session.markReady(playerId);
     advanceBot();
   }
 
   void advanceBot() {
-    for (var step = 0; step < 100; step++) {
-      if (session.phase == SessionPhase.insuranceDecision &&
-          session.currentRound!.pendingInsurancePlayers.contains(aiId)) {
-        _bot.declineInsurance();
-        continue;
+    for (var step = 0; step < 700; step++) {
+      if (session.phase == SessionPhase.insuranceDecision) {
+        final pending = session.currentRound!.pendingInsurancePlayers;
+        final botId = _bots.keys.where(pending.contains).firstOrNull;
+        if (botId != null) {
+          _bots[botId]!.declineInsurance();
+          continue;
+        }
       }
-      if (_bot.actIfTurn()) continue;
+      if (_bots.values.any((bot) => bot.actIfTurn())) continue;
       return;
     }
     throw StateError('AI action limit exceeded');
@@ -119,7 +154,7 @@ class LocalGameSession {
     }
     session.completeRound();
     if (!session.pool.needsReplenishment) {
-      session.openBetting(const [playerId, aiId]);
+      session.openBetting(participants);
     }
   }
 
@@ -129,7 +164,7 @@ class LocalGameSession {
       throw StateError('Replenishment not required');
     }
     session.pool.replenish();
-    session.openBetting(const [playerId, aiId]);
+    session.openBetting(participants);
   }
 
   void cancelUnfundedBetting() {
