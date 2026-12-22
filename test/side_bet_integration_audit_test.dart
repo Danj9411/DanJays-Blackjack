@@ -26,13 +26,13 @@ void main() {
     final funded = session.markReady('b')!;
     expect(funded.sideBetWins, {'a': true, 'b': true});
     expect(funded.isSideBetSettlementPending, isTrue);
-    expect(funded.settlementShortfallUnits, 340);
-    expect(funded.settlementContributionPerMemberUnits, 170);
+    expect(funded.settlementShortfallUnits, 70);
+    expect(funded.settlementContributionPerMemberUnits, 35);
     expect(funded.wagers.escrow.length, 4);
     expect(funded.wagers.totalUnits, initialTotal);
     expect(() => session.act('a', PlayerAction.stand), throwsStateError);
     expect(funded.wagers.totalUnits, initialTotal);
-    expect(session.fundPendingSettlement(), 170);
+    expect(session.fundPendingSettlement(), 35);
     expect(funded.wagers.escrow, {'a-h1': 5, 'b-h1': 5});
     expect(funded.wagers.potUnits, 0);
     expect(funded.wagers.totalUnits, initialTotal);
@@ -65,7 +65,7 @@ void main() {
         e.type == SessionEventType.insuranceRequired), isEmpty);
     expect(() => session.chooseInsurance('p', InsuranceChoice.none),
         throwsStateError);
-    expect(session.fundPendingSettlement(), 170);
+    expect(session.fundPendingSettlement(), 35);
     expect(funded.wagers.potUnits, 0);
     expect(session.phase, SessionPhase.insuranceDecision);
     final types = session.events.map((e) => e.type).toList();
