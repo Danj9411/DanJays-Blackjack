@@ -11,6 +11,11 @@ class BlackjackMainMenuScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final layout = TableLayout.of(context);
     final gold = CasinoPalette.classicGreen.accent;
+    const darkText = Color(0xFF24170C);
+    final buttonPadding = EdgeInsets.symmetric(
+      horizontal: 26,
+      vertical: layout.isCompact ? 12 : 18,
+    );
 
     void showNotReady(String feature) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -46,16 +51,31 @@ class BlackjackMainMenuScreen extends StatelessWidget {
                   ),
                   SizedBox(height: layout.controlSpacing * 2),
                   FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: gold,
+                      foregroundColor: darkText,
+                      padding: buttonPadding,
+                    ),
                     onPressed: () => showNotReady('Local Game'),
                     child: const Text('Local Game'),
                   ),
                   SizedBox(height: layout.controlSpacing),
                   OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: gold,
+                      side: BorderSide(color: gold, width: 1.5),
+                      padding: buttonPadding,
+                    ),
                     onPressed: () => showNotReady('Multiplayer'),
                     child: const Text('Multiplayer'),
                   ),
                   SizedBox(height: layout.controlSpacing),
                   OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: gold,
+                      side: BorderSide(color: gold, width: 1.5),
+                      padding: buttonPadding,
+                    ),
                     onPressed: () => showNotReady('Settings'),
                     child: const Text('Settings'),
                   ),

@@ -20,6 +20,26 @@ void main() {
     expect(find.text('Settings'), findsOneWidget);
   });
 
+  testWidgets('local game shows a placeholder without starting gameplay', (tester) async {
+    await tester.pumpWidget(const DanJaysBlackjackApp());
+    await tester.tap(find.widgetWithText(FilledButton, 'Play Blackjack'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Local Game'));
+    await tester.pump();
+    expect(find.text('Local Game coming in a future milestone'), findsOneWidget);
+    expect(find.text('Main Menu'), findsOneWidget);
+  });
+
+  testWidgets('back button returns to welcome screen', (tester) async {
+    await tester.pumpWidget(const DanJaysBlackjackApp());
+    await tester.tap(find.widgetWithText(FilledButton, 'Play Blackjack'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Play Blackjack'), findsOneWidget);
+    expect(find.text('Main Menu'), findsNothing);
+  });
+
   testWidgets('welcome screen fits a landscape phone viewport', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(640, 360);
