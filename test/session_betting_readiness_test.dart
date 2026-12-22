@@ -29,11 +29,12 @@ void main() {
     expect(sharedPool.isBetting, isFalse);
     expect(() => session.submitBet('a', 10), throwsStateError);
     expect(() => session.markReady('a'), throwsStateError);
-    final funded = session.markReady('b');
-    expect(funded, isNotNull);
+    final started = session.markReady('b');
+    expect(started, isNotNull);
+    final funded = started!;
     expect(session.isBettingOpen, isFalse);
     expect(session.currentRound, same(funded));
-    expect(funded!.wagers.escrow, {'a-h1': 5, 'b-h1': 5});
+    expect(funded.wagers.escrow, {'a-h1': 5, 'b-h1': 5});
     expect(funded.round.phase, RoundPhase.playerTurns);
     funded.act('a', PlayerAction.stand);
     funded.act('b', PlayerAction.stand);
