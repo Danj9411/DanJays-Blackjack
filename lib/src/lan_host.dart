@@ -13,7 +13,7 @@ class LanHost {
   final int Function()? currentRevision;
   final Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitAction;
   final Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitSessionCommand;
-  /// Handles both settlement approvals and settlement choices, if configured.
+  /// Handles settlement approvals, choices, and read-only recovery queries.
   final Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitSettlementApproval;
   final void Function()? afterAcceptedCommand;
   final bool Function(String playerId)? admitPlayer;
@@ -108,6 +108,15 @@ class LanHost {
               } on StateError {
                 reply = {'type': 'error', 'message': 'Table unavailable'};
               }
+            }
+          } else if (request['type'] == 'get_recovery' && request.length == 1) {
+            final playerId = _seats[socket];
+            if (playerId == null) {
+              reply = {'type': 'error', 'message': 'Join required'};
+            } else if (submitSettlementApproval == null) {
+              reply = {'type': 'error', 'message': 'Recovery unavailable'};
+            } else {
+              reply = submitSettlementApproval!(playerId, request);
             }
           } else if (request['type'] == 'action' && request.length == 4 &&
               request['commandId'] is String && request['expectedRevision'] is int &&
