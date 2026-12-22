@@ -57,6 +57,8 @@ void main() {
     var now = DateTime.utc(2026, 1, 1);
     final pool = PoolLedger(minimumBetUnits: 5);
     pool.join('alice', isHuman: true, balanceUnits: 100);
+    final balanceAfterBuyIn = pool.members.single.balanceUnits;
+    final potAfterBuyIn = pool.potUnits;
     final session = BlackjackSession(pool, Shoe(4));
     final invites = LanInvites();
     final policy = LanReconnectPolicy(grace: ReconnectionGraceTracker(clock: () => now));
@@ -80,7 +82,8 @@ void main() {
             .transform(const LineSplitter()).asBroadcastStream();
         final reply = await send(second, lines, {'type': 'join', 'invite': invites.issue('alice')});
         expect(reply['message'], 'Invalid invitation');
-        expect(pool.members.single.balanceUnits, 100);
+        expect(pool.members.single.balanceUnits, balanceAfterBuyIn);
+        expect(pool.potUnits, potAfterBuyIn);
       } finally {
         second.destroy();
       }
