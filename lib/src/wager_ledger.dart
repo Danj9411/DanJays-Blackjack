@@ -32,6 +32,25 @@ class WagerLedger {
       _balances.values.fold<int>(0, (sum, v) => sum + v) +
       _escrow.values.fold<int>(0, (sum, v) => sum + v);
 
+  /// Execute a synchronous financial operation atomically. If the callback
+  /// throws, restore balances, pot, escrow and wager ownership exactly.
+  /// This protects ledger state only; gameplay coordination is separate.
+  T transaction<T>(T Function() operation) {
+    final balancesBefore = Map<String, int>.of(_balances);
+    final escrowBefore = Map<String, int>.of(_escrow);
+    final ownersBefore = Map<String, String>.of(_owners);
+    final potBefore = _potUnits;
+    try {
+      return operation();
+    } catch (_) {
+      _balances..clear()..addAll(balancesBefore);
+      _escrow..clear()..addAll(escrowBefore);
+      _owners..clear()..addAll(ownersBefore);
+      _potUnits = potBefore;
+      rethrow;
+    }
+  }
+
   /// Adds external funds. The coordinator must only allow this while a
   /// completed round is awaiting mandatory settlement contributions.
   void addFunds(String playerId, int units) {
