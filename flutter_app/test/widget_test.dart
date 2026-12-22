@@ -10,11 +10,14 @@ void main() {
     expect(find.text('Play Blackjack'), findsOneWidget);
   });
 
-  testWidgets('play button shows placeholder message', (tester) async {
+  testWidgets('play button opens main menu', (tester) async {
     await tester.pumpWidget(const DanJaysBlackjackApp());
     await tester.tap(find.widgetWithText(FilledButton, 'Play Blackjack'));
-    await tester.pump();
-    expect(find.text('Table coming next!'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Main Menu'), findsOneWidget);
+    expect(find.text('Local Game'), findsOneWidget);
+    expect(find.text('Multiplayer'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
   });
 
   testWidgets('welcome screen fits a landscape phone viewport', (tester) async {
@@ -22,7 +25,6 @@ void main() {
     tester.view.physicalSize = const Size(640, 360);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-
     await tester.pumpWidget(const DanJaysBlackjackApp());
     expect(find.text("DanJay's Blackjack"), findsOneWidget);
     expect(find.text('Play Blackjack'), findsOneWidget);
@@ -34,7 +36,6 @@ void main() {
     tester.view.physicalSize = const Size(480, 320);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-
     await tester.pumpWidget(const DanJaysBlackjackApp());
     expect(find.text("DanJay's Blackjack"), findsOneWidget);
     expect(find.byType(SingleChildScrollView), findsOneWidget);
@@ -48,7 +49,6 @@ void main() {
     tester.view.physicalSize = const Size(1280, 720);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-
     await tester.pumpWidget(const DanJaysBlackjackApp());
     expect(find.text("DanJay's Blackjack"), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Play Blackjack'), findsOneWidget);

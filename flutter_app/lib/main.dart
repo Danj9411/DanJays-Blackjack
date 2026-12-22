@@ -2,6 +2,7 @@ import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'layout/table_layout.dart';
+import 'screens/blackjack_main_menu_screen.dart';
 import 'theme/casino_theme.dart';
 
 void main() => runApp(const DanJaysBlackjackApp());
@@ -119,8 +120,10 @@ class BlackjackWelcomeScreen extends StatelessWidget {
                           ),
                         ),
                         onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Table coming next!')),
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const BlackjackMainMenuScreen(),
+                            ),
                           );
                         },
                         child: Text(
