@@ -35,6 +35,7 @@ export 'src/lan_session_host.dart';
 export 'src/lan_reconnect_policy.dart';
 export 'src/lan_round_recovery.dart';
 export 'src/lan_recovery_ticker.dart';
+export 'src/lan_ai_driver.dart';
 export 'src/lan_managed_session_host.dart';
 export 'src/lan_settlement_approval_gateway.dart';
 export 'src/lan_settlement_decision_gateway.dart';
