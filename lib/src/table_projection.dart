@@ -1,5 +1,7 @@
 import 'blackjack_session.dart';
 import 'card.dart';
+import 'funded_round.dart';
+import 'hand.dart';
 import 'insurance_settlement.dart';
 import 'rules.dart';
 import 'wager_ledger.dart';
@@ -21,10 +23,12 @@ class HandView {
   final int? wagerUnits;
   final WagerOutcome? settledOutcome;
   final int? netResultUnits;
+  final int? total;
+  final bool isSoft;
   const HandView(this.handId, this.cards,
       {required this.finished, required this.surrendered,
       required this.doubled, this.wagerUnits, this.settledOutcome,
-      this.netResultUnits});
+      this.netResultUnits, this.total, this.isSoft = false});
 }
 
 class SeatView {
@@ -50,6 +54,8 @@ class TableView {
   final List<SeatView> seats;
   final List<CardFace> dealerCards;
   final int hiddenDealerCardCount;
+  final int? dealerFinalTotal;
+  final bool dealerFinalSoft;
   final String? activePlayerId;
   final Set<PlayerAction> availableActions;
   final bool sideBetSettlementPending;
@@ -69,6 +75,8 @@ class TableView {
     required this.seats,
     required this.dealerCards,
     required this.hiddenDealerCardCount,
+    this.dealerFinalTotal,
+    this.dealerFinalSoft = false,
     required this.activePlayerId,
     required this.availableActions,
     required this.sideBetSettlementPending,
@@ -106,11 +114,11 @@ class TableProjection {
             !funded.isSettlementPending && !funded.isSettled
         ? round!.allowedActions
         : <PlayerAction>{};
-    // Results are never exposed while settlement is pending or the dealer
-    // still has hidden cards, even if individual hands have finished.
     final canShowResults = funded?.isSettled == true &&
         session.phase == SessionPhase.roundSettled && hiddenCount == 0;
     final outcomes = canShowResults ? round!.outcomes() : null;
+    // Never calculate a final dealer total from a hidden hole card.
+    final finalDealerValue = canShowResults ? evaluateHand(round!.dealerCards) : null;
     return TableView(
       phase: session.phase,
       roundNumber: session.completedRounds + 1,
@@ -136,6 +144,8 @@ class TableProjection {
                     finished: seat.hands[i].finished,
                     surrendered: seat.hands[i].surrendered,
                     doubled: seat.hands[i].doubled,
+                    total: seat.seatId == viewerId ? seat.hands[i].value.total : null,
+                    isSoft: seat.seatId == viewerId && seat.hands[i].value.isSoft,
                     wagerUnits: seat.seatId != viewerId ? null :
                         (ledger?.escrow[seat.hands[i].id] ??
                             ((funded?.stakes[viewerId] ?? 0) *
@@ -151,6 +161,8 @@ class TableProjection {
       ]),
       dealerCards: List.unmodifiable(dealer.map((c) => CardFace(c.rank, c.suit))),
       hiddenDealerCardCount: hiddenCount,
+      dealerFinalTotal: finalDealerValue?.total,
+      dealerFinalSoft: finalDealerValue?.isSoft ?? false,
       activePlayerId: active,
       availableActions: Set.unmodifiable(actions),
       sideBetSettlementPending: funded?.isSideBetSettlementPending ?? false,
@@ -158,7 +170,7 @@ class TableProjection {
     );
   }
 
-  static WagerOutcome _mainOutcome(HandOutcome outcome, dynamic funded,
+  static WagerOutcome _mainOutcome(HandOutcome outcome, FundedRound funded,
       String playerId, int index) {
     if (index == 0 && funded.insuranceChoices[playerId] == InsuranceChoice.evenMoney) {
       return WagerOutcome.evenMoney;
