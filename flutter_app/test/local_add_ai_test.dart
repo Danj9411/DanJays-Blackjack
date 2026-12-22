@@ -1,4 +1,5 @@
 import 'package:danjays_blackjack_app/local/local_game_session.dart';
+import 'package:danjays_blackjack_app/local/local_table_settings.dart';
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,7 +21,7 @@ void main() {
     expect(() => game.addAiAtSeat(3, localSeatPosition: 4), throwsArgumentError);
     expect(() => game.addAiAtSeat(4, localSeatPosition: 4), throwsArgumentError);
     final oneDeck = LocalGameSession.create(
-      settings: LocalTableSettings(decks: 1));
+      settings: const LocalTableSettings(decks: 1));
     expect(() => oneDeck.addAiAtSeat(5, localSeatPosition: 4), throwsStateError);
     expect(oneDeck.session.phase, SessionPhase.betting);
   });

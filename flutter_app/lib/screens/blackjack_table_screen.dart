@@ -11,7 +11,8 @@ import '../widgets/table_status_panel.dart';
 class BlackjackTableScreen extends StatelessWidget {
   const BlackjackTableScreen({super.key, this.view, this.viewerId, this.controls,
     this.activeHandId, this.minimumBetUnits, this.maximumBetUnits,
-    this.localSeatPosition = 4, this.onEmptySeatTap})
+    this.localSeatPosition = 4, this.onEmptySeatTap,
+    this.participantPositions = const {}})
       : assert(view == null || viewerId != null),
         assert(localSeatPosition >= 1 && localSeatPosition <= 7);
   final TableView? view;
@@ -22,6 +23,7 @@ class BlackjackTableScreen extends StatelessWidget {
   final int? maximumBetUnits;
   final int localSeatPosition;
   final ValueChanged<int>? onEmptySeatTap;
+  final Map<String, int> participantPositions;
   static String money(int units) => '\$${(units / 4).toStringAsFixed(2)}';
 
   @override
@@ -37,10 +39,24 @@ class BlackjackTableScreen extends StatelessWidget {
       ...?snapshot?.bettingPlayers.where((id) => id != viewerId),
       for (final seat in others) seat.playerId,
     }.toList();
-    // Keep the first opponent at Seat 3 where possible. Other players use
-    // the remaining positions; the local player's selected seat is reserved.
-    final otherPositions = <int>[3, 1, 2, 5, 6, 7, 4]
-        .where((position) => position != localSeatPosition).toList();
+    // Use explicitly selected seats first, falling back to available positions.
+    final usedPositions = <int>{localSeatPosition};
+    final otherPositions = <int>[];
+    for (final id in otherIds) {
+      final preferred = participantPositions[id];
+      if (preferred != null && preferred >= 1 && preferred <= 7 &&
+          !usedPositions.contains(preferred)) {
+        otherPositions.add(preferred);
+        usedPositions.add(preferred);
+      } else {
+        final available = <int>[3, 1, 2, 5, 6, 7, 4]
+            .where((position) => !usedPositions.contains(position));
+        if (available.isEmpty) break;
+        final chosen = available.first;
+        otherPositions.add(chosen);
+        usedPositions.add(chosen);
+      }
+    }
 
     Widget area(String heading, Widget contents) => Container(
       width: double.infinity, padding: EdgeInsets.all(layout.contentPadding),
@@ -93,7 +109,8 @@ class BlackjackTableScreen extends StatelessWidget {
       for (var i = 0; i < otherIds.length && i < otherPositions.length; i++)
         SeatAssignment(position: otherPositions[i], occupant: CasinoSeat(
           label: 'Seat ${otherPositions[i]}',
-          kind: i == 0 ? 'AI player' : 'Player',
+          kind: participantPositions.containsKey(otherIds[i]) || i == 0
+              ? 'AI player' : 'Player',
           active: snapshot?.activePlayerId == otherIds[i],
           width: others.where((seat) => seat.playerId == otherIds[i])
                   .any((seat) => seat.hands.isNotEmpty) ? 190 : 82,
