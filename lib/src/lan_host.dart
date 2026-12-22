@@ -13,6 +13,7 @@ class LanHost {
   final int Function()? currentRevision;
   final Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitAction;
   final Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitSessionCommand;
+  /// Handles both settlement approvals and settlement choices, if configured.
   final Map<String, dynamic> Function(String playerId, Map<String, dynamic> request)? submitSettlementApproval;
   final void Function()? afterAcceptedCommand;
   final bool Function(String playerId)? admitPlayer;
@@ -148,6 +149,21 @@ class LanHost {
               reply = {'type': 'error', 'message': 'Join required'};
             } else if (submitSettlementApproval == null) {
               reply = {'type': 'error', 'message': 'Approvals unavailable'};
+            } else {
+              reply = submitSettlementApproval!(playerId, request);
+            }
+          } else if (request['type'] == 'settlement_decision' &&
+              request['commandId'] is String &&
+              request['expectedRevision'] is int &&
+              ((request['decision'] == 'forfeitAndLeave' &&
+                  request.length == 4) ||
+               (request['decision'] == 'requestAddFunds' &&
+                  request.length == 5 && request['units'] is int))) {
+            final playerId = _seats[socket];
+            if (playerId == null) {
+              reply = {'type': 'error', 'message': 'Join required'};
+            } else if (submitSettlementApproval == null) {
+              reply = {'type': 'error', 'message': 'Decisions unavailable'};
             } else {
               reply = submitSettlementApproval!(playerId, request);
             }

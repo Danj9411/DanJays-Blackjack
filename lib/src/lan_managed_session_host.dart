@@ -10,6 +10,7 @@ import 'lan_recovery_ticker.dart';
 import 'lan_round_recovery.dart';
 import 'lan_session_host.dart';
 import 'lan_settlement_approval_gateway.dart';
+import 'lan_settlement_decision_gateway.dart';
 
 /// A player-hosted LAN game with recovery checks tied to server lifetime.
 /// This is an opt-in entry point; existing LanSessionHost.start is unchanged.
@@ -17,9 +18,11 @@ class LanManagedSessionHost {
   final LanHost host;
   final LanRecoveryTicker ticker;
   final LanReconnectPolicy reconnectPolicy;
+  final LanSettlementDecisionGateway decisions;
   bool _closed = false;
 
-  LanManagedSessionHost._(this.host, this.ticker, this.reconnectPolicy);
+  LanManagedSessionHost._(this.host, this.ticker, this.reconnectPolicy,
+      this.decisions);
 
   static Future<LanManagedSessionHost> start(BlackjackSession session, {
     InternetAddress? address,
@@ -38,6 +41,7 @@ class LanManagedSessionHost {
         session, revisions: sharedCommands.revisions);
     final recovery = LanRoundRecovery(session, coordinator, policy);
     final approvals = LanSettlementApprovalGateway(recovery);
+    final decisions = LanSettlementDecisionGateway(recovery);
     final ticker = LanRecoveryTicker(
       recovery,
       interval: checkInterval,
@@ -64,6 +68,20 @@ class LanManagedSessionHost {
         commands: sharedCommands,
         reconnectPolicy: policy,
         submitSettlementApproval: (seat, request) {
+          if (request['type'] == 'settlement_decision') {
+            final revision = decisions.submit(
+              seat,
+              request['commandId'] as String,
+              request['expectedRevision'] as int,
+              request['decision'] as String,
+              units: request['units'] is int ? request['units'] as int : 0,
+            );
+            return {
+              'type': 'settlement_decision_accepted',
+              'commandId': request['commandId'],
+              'revision': revision,
+            };
+          }
           final revision = approvals.approve(
             seat,
             request['commandId'] as String,
@@ -82,7 +100,7 @@ class LanManagedSessionHost {
       await host.close();
       rethrow;
     }
-    return LanManagedSessionHost._(host, ticker, policy);
+    return LanManagedSessionHost._(host, ticker, policy, decisions);
   }
 
   int get port => host.port;
