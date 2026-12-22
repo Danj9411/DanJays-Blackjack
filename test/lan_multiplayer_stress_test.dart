@@ -43,14 +43,17 @@ void main() {
     final cards = <PlayingCard>[];
     for (var i = 0; i < 3; i++) {
       final n = i * 4;
+      // Player gets 10 + 7; dealer gets 9 + 10. Dealer wins each round,
+      // so the shared pot stays above reserve without a replenishment step.
       cards.addAll([
         c(n + 1, Rank.ten, Suit.clubs),
-        c(n + 2, Rank.seven, Suit.hearts),
-        c(n + 3, Rank.nine, Suit.spades),
+        c(n + 2, Rank.nine, Suit.hearts),
+        c(n + 3, Rank.seven, Suit.spades),
         c(n + 4, Rank.ten, Suit.diamonds),
       ]);
     }
-    final session = BlackjackSession(pool, Shoe.ordered(cards));
+    final session = BlackjackSession(pool, Shoe.ordered(cards),
+        config: const RulesConfig(reshuffleThresholdPerSeat: 0));
     session.openBetting(['alice']);
     final invites = LanInvites();
     final managed = await LanManagedSessionHost.start(session, invites: invites);
@@ -74,6 +77,7 @@ void main() {
         });
         expect(response['type'], 'action_accepted');
         expect(session.phase, SessionPhase.roundSettled);
+        expect(pool.needsReplenishment, isFalse);
         managed.ticker.tick();
         expect(session.completedRounds, round);
         managed.ticker.tick();
