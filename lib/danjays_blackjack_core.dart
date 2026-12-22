@@ -14,3 +14,4 @@ export 'src/session_events.dart';
 export 'src/table_projection.dart';
 export 'src/player_session.dart';
 export 'src/ai_player.dart';
+export 'src/ai_profiles.dart';
