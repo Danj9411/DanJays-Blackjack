@@ -1,9 +1,11 @@
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 
+import 'local_table_settings.dart';
+
 /// Local host for a human and one bot. All wagers, actions and payouts go
 /// through the existing backend. Flutter receives only a player projection.
 class LocalGameSession {
-  LocalGameSession._(this.session) {
+  LocalGameSession._(this.session, this.settings) {
     _bot = AiPlayerController(session, aiId);
   }
 
@@ -11,30 +13,34 @@ class LocalGameSession {
   static const aiId = 'bot1';
 
   final BlackjackSession session;
+  final LocalTableSettings settings;
   late final AiPlayerController _bot;
 
-  factory LocalGameSession.create() {
-    final pool = PoolLedger(minimumBetUnits: 5);
+  factory LocalGameSession.create({LocalTableSettings? settings}) {
+    final chosen = settings ?? LocalTablePreferences.current;
+    chosen.validate();
+    final pool = PoolLedger(minimumBetUnits: chosen.minimumBetUnits);
     pool.join(playerId, isHuman: true, balanceUnits: 4000);
     pool.join(aiId, isHuman: false, balanceUnits: 4000);
-    final session = BlackjackSession(pool, Shoe(4));
+    final session = BlackjackSession(
+      pool,
+      Shoe(chosen.decks),
+      config: RulesConfig(
+        decks: chosen.decks,
+        dealerHitsSoft17: chosen.dealerHitsSoft17,
+      ),
+    );
     session.openBetting(const [playerId, aiId]);
-    return LocalGameSession._(session);
+    return LocalGameSession._(session, chosen);
   }
 
   TableView get playerView => TableProjection.forPlayer(session, playerId);
   bool get canLeave => session.currentRound == null;
   int get minimumBetUnits => session.pool.minimumBetUnits;
-
-  /// Chip sizes are expressed in the backend's quarter-dollar units.
-  /// The current local table has a quarter-dollar chip as its smallest chip.
-  int get smallestChipUnits => 1;
-
-  /// No separate table maximum exists in the current backend. This is the
-  /// player's affordable limit, NOT a configured table maximum.
+  int get smallestChipUnits => settings.smallestChipUnits;
+  int? get maximumBetUnits => settings.maximumBetUnits;
   int get affordableBetUnits => playerView.viewerBalanceUnits;
 
-  /// Only the local host reads the current active hand; the UI receives its ID.
   String? get activeHumanHandId {
     final round = session.currentRound?.round;
     if (round?.activeSeat?.seatId != playerId) return null;
@@ -45,8 +51,10 @@ class LocalGameSession {
     if (session.phase != SessionPhase.betting) {
       throw StateError('Betting is not open');
     }
-    if (units % smallestChipUnits != 0 || units > affordableBetUnits) {
-      throw ArgumentError.value(units, 'units', 'Invalid chip increment or unaffordable wager');
+    if (units % smallestChipUnits != 0 ||
+        units > affordableBetUnits ||
+        (maximumBetUnits != null && units > maximumBetUnits!)) {
+      throw ArgumentError.value(units, 'units', 'Invalid chip increment, maximum or unaffordable wager');
     }
     session.submitBet(playerId, units);
     _bot.betAndReady();
