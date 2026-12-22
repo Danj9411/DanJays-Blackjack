@@ -1,7 +1,7 @@
 /// Quarter-dollar accounting. All monetary values are integer units.
 enum WagerOutcome {
   blackjack, win, loss, push, surrender,
-  insuranceWin, insuranceLoss, evenMoney,
+  insuranceWin, insuranceLoss, evenMoney, sideBetWin,
 }
 
 class WagerResult {
@@ -99,6 +99,7 @@ class WagerLedger {
       payouts[result.handKey] = switch (result.outcome) {
         WagerOutcome.blackjack => stake + (stake * 3 ~/ 2),
         WagerOutcome.win || WagerOutcome.evenMoney => stake * 2,
+        WagerOutcome.sideBetWin => stake * 10,
         WagerOutcome.insuranceWin => stake * 3,
         WagerOutcome.loss || WagerOutcome.insuranceLoss => 0,
         WagerOutcome.push => stake,
@@ -122,8 +123,6 @@ class WagerLedger {
     }
   }
 
-  /// When allowPartial is true, evaluate only the supplied phase's escrow;
-  /// all other wagers remain untouched for a later settlement phase.
   int requiredSettlementTopUpUnits(List<WagerResult> results,
       {int reserveUnits = 0, bool allowPartial = false}) {
     _checkReserve(reserveUnits);
@@ -148,8 +147,6 @@ class WagerLedger {
     return each;
   }
 
-  /// All members contribute equally, including winners. Validates the whole
-  /// phase before mutating any financial state.
   int settleWithEqualFunding(List<WagerResult> results,
       {int reserveUnits = 0, bool allowPartial = false}) {
     _checkReserve(reserveUnits);
