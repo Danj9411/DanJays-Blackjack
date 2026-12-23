@@ -40,6 +40,46 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     }
   }
 
+  Future<void> _configureAi(String id) async {
+    final game = widget.game;
+    if (!game.canManageSeats) return;
+    final current = game.aiBettingProfiles[id];
+    if (current == null) return;
+    var multiplier = current.mainBetMultiplier;
+    var sideBet = current.placeSideBet;
+    final save = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(child: StatefulBuilder(
+        builder: (context, update) => Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('${game.aiNames[id] ?? id} - Betting',
+              style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            const Text('Main bet as a multiple of the table minimum'),
+            Wrap(spacing: 8, children: [
+              for (final value in [1, 2, 3, 4, 5])
+                ChoiceChip(label: Text('${value}x'),
+                  selected: multiplier == value,
+                  onSelected: (_) => update(() => multiplier = value)),
+            ]),
+            SwitchListTile(title: const Text('Place side bet when affordable'),
+              value: sideBet,
+              onChanged: (value) => update(() => sideBet = value)),
+            FilledButton(onPressed: () => Navigator.pop(context, true),
+              child: const Text('Save AI Betting')),
+            TextButton(onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          ]),
+        ),
+      )),
+    );
+    if (!mounted || save != true) return;
+    _run(() => game.configureAiBetting(id,
+      mainBetMultiplier: multiplier, placeSideBet: sideBet));
+  }
+
   Future<void> _selectOccupiedSeat(int position) async {
     final game = widget.game;
     if (!game.canManageSeats) return;
@@ -50,7 +90,12 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
       context: context,
       builder: (context) => SafeArea(child: Column(
         mainAxisSize: MainAxisSize.min, children: [
-          ListTile(title: Text('Seat $position'), subtitle: const Text('AI player')),
+          ListTile(title: Text('Seat $position'),
+            subtitle: Text(game.aiNames[aiId] ?? 'AI player')),
+          ListTile(key: ValueKey('configure-ai-$aiId'),
+            leading: const Icon(Icons.tune),
+            title: const Text('Configure AI Betting'),
+            onTap: () => Navigator.pop(context, 'configure')),
           ListTile(key: ValueKey('remove-ai-$aiId'),
             leading: const Icon(Icons.person_remove_outlined),
             title: const Text('Remove AI'),
@@ -66,10 +111,14 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
       )),
     );
     if (!mounted || choice == null) return;
-    _run(() {
-      game.removeAi(aiId);
-      if (choice == 'take') _localSeatPosition = position;
-    });
+    if (choice == 'configure') {
+      await _configureAi(aiId);
+    } else {
+      _run(() {
+        game.removeAi(aiId);
+        if (choice == 'take') _localSeatPosition = position;
+      });
+    }
   }
 
   Future<void> _selectEmptySeat(int position) async {
@@ -262,6 +311,7 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
         activeHandId: game.activeHumanHandId,
         localSeatPosition: _localSeatPosition,
         participantPositions: game.aiSeatPositions,
+        participantNames: game.aiNames,
         onEmptySeatTap: game.canManageSeats ? _selectEmptySeat : null,
         onOccupiedSeatTap: game.canManageSeats ? _selectOccupiedSeat : null,
         controls: TableControlDock(
