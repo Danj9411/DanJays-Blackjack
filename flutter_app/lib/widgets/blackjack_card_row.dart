@@ -6,10 +6,13 @@ import 'blackjack_card_widget.dart';
 /// Only public faces are passed here. Dealer hole cards remain opaque backs.
 class BlackjackCardRow extends StatelessWidget {
   const BlackjackCardRow({super.key, required this.cards,
-    this.hiddenCount = 0, this.compact = false}) : assert(hiddenCount >= 0);
+    this.hiddenCount = 0, this.compact = false, this.collapsed = false})
+      : assert(hiddenCount >= 0);
   final List<CardFace> cards;
   final int hiddenCount;
   final bool compact;
+  /// A narrow, vertically staggered stack for inactive split hands.
+  final bool collapsed;
 
   @override
   Widget build(BuildContext context) {
@@ -17,9 +20,26 @@ class BlackjackCardRow extends StatelessWidget {
       return const Text('No cards dealt');
     }
     final count = cards.length + hiddenCount;
+    if (compact && collapsed) {
+      // Show the rank/suit corner of each preceding card above the next card.
+      // The stack remains exactly one card wide, even with many cards.
+      const stepY = 19.0;
+      return SizedBox(
+        key: const ValueKey('collapsed-card-stack'),
+        width: BlackjackCardWidget.compactWidth,
+        height: BlackjackCardWidget.compactHeight + (count - 1) * stepY,
+        child: Stack(clipBehavior: Clip.none, children: [
+          for (var index = 0; index < cards.length; index++)
+            Positioned(left: 0, top: index * stepY,
+              child: BlackjackCardWidget.face(cards[index], compact: true)),
+          for (var index = 0; index < hiddenCount; index++)
+            Positioned(left: 0, top: (cards.length + index) * stepY,
+              child: const BlackjackCardWidget.back(compact: true)),
+        ]),
+      );
+    }
     if (compact) {
       // Overlap toward the dealer, not across adjacent split-hand positions.
-      // The compact fan uses the same dimensions as the card renderer.
       const stepX = 20.0;
       const stepY = 17.0;
       return SizedBox(
