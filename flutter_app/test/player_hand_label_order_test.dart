@@ -34,6 +34,7 @@ void main() {
     expect(total, findsOneWidget);
     expect(bet, findsOneWidget);
     expect(tester.getTopLeft(total).dy, lessThan(tester.getTopLeft(bet).dy));
-    expect(find.text('Bet: \$1.25'), findsOneWidget);
+    expect(find.text('\$1.25'), findsOneWidget);
+    expect(find.text('Bet: \$1.25'), findsNothing);
   });
 }
