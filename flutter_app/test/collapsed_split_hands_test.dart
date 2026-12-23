@@ -29,6 +29,11 @@ void main() {
         find.byKey(ValueKey('cards-you-h$i')));
       expect(row.collapsed, i != 2);
     }
+    final handWrap = tester.widget<Wrap>(find.ancestor(
+      of: find.byKey(const ValueKey('hand-you-h2')),
+      matching: find.byType(Wrap)).first);
+    expect(handWrap.spacing, 3);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('collapsed fan stays one card wide', (tester) async {
