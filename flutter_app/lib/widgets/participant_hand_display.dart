@@ -28,7 +28,8 @@ class ParticipantHandDisplay extends StatelessWidget {
           key: ValueKey('participant-total-${hand.handId}'),
           style: TextStyle(color: gold, fontSize: 12)),
       BlackjackCardRow(key: ValueKey('participant-cards-${hand.handId}'),
-        cards: hand.cards, compact: true, collapsed: collapsed),
+        cards: hand.cards, compact: true,
+        collapsed: collapsed || hand.settledOutcome != null),
       if (hand.wagerUnits != null)
         Text('Bet: ${money(hand.wagerUnits!)}',
           key: ValueKey('participant-bet-${hand.handId}'),
