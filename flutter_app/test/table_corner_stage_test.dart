@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('corner controls stay inside the desktop stage', (tester) async {
+  testWidgets('corner controls align vertically with the lowest seat', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: TableCornerStage(
@@ -14,12 +14,16 @@ void main() {
     ))));
     final stage = find.byKey(const ValueKey('table-corner-stage'));
     final dock = find.byKey(const ValueKey('protected-control-region'));
+    final lowestSeat = find.byKey(const ValueKey('crescent-position-4'));
     expect(stage, findsOneWidget);
     expect(dock, findsOneWidget);
+    expect(lowestSeat, findsOneWidget);
     expect(tester.getCenter(find.text('Chips')).dx,
       lessThan(tester.getCenter(find.text('Deal')).dx));
-    expect(tester.getBottomRight(dock).dy,
-      lessThanOrEqualTo(tester.getBottomRight(stage).dy + 1));
+    final seatBottom = tester.getBottomRight(lowestSeat).dy;
+    final controlsBottom = tester.getBottomRight(dock).dy;
+    expect((seatBottom - controlsBottom).abs(), lessThan(30));
+    expect(controlsBottom, lessThan(tester.getBottomRight(stage).dy - 100));
     expect(tester.takeException(), isNull);
   });
 }
