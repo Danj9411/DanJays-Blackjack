@@ -222,7 +222,8 @@ class BlackjackRound {
   void _advancePastCompletedHands() {
     while (currentSeatIndex < seats.length) {
       final hand = seats[currentSeatIndex].hands[currentHandIndex];
-      if (hand.value.total >= 21) hand.finished = true;
+      // Natural 21 stays active until its owner chooses an action.
+      if (hand.value.total >= 21 && !hand.isNatural) hand.finished = true;
       if (!hand.finished) return;
       currentHandIndex++;
       if (currentHandIndex >= seats[currentSeatIndex].hands.length) {

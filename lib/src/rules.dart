@@ -14,7 +14,10 @@ Set<PlayerAction> legalActions(PlayerHand hand, {
   required int availableAdditionalStakeUnits,
   int maxHands = 4,
 }) {
-  if (hand.finished || hand.isBust || hand.value.total == 21) return {};
+  // A natural 21 is a player decision, not an automatic stand.
+  // Other hands reaching 21 after drawing still finish automatically.
+  if (hand.finished || hand.isBust ||
+      (hand.value.total == 21 && !hand.isNatural)) return {};
   final actions = <PlayerAction>{PlayerAction.hit, PlayerAction.stand};
   if (hand.cards.length == 2) {
     actions.add(PlayerAction.surrender);
