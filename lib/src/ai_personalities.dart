@@ -5,11 +5,11 @@ import 'card.dart';
 import 'hand.dart';
 import 'rules.dart';
 
-/// Original Python name families, excluding the Jun family by design.
+/// Original Python name families, excluding the Jun family and Junoa.
 const originalAiNames = <String>[
   'Darnel', 'Danix', 'D-Nova', 'Daziel', 'Nielix', 'Danoir', 'D-Byte',
   'Darnyx', 'D-Loom', 'Dantari',
-  'Joolya', 'Julix', 'J-Lyn', 'Juwella', 'Junoa', 'J-Loop', 'Julara',
+  'Joolya', 'Julix', 'J-Lyn', 'Juwella', 'J-Loop', 'Julara',
   'Juwi', 'J-Lux', 'Juleth',
   'Arakai', 'A-Rift', 'Aranox', 'Arakaii', 'A-Tek', 'Aralune', 'Arvyn',
   'A-Raider', 'Arith', 'Arakairos',
