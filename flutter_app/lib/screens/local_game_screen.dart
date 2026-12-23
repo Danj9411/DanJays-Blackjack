@@ -49,6 +49,15 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     AiPersonality.funGuy => 'FunGuy',
   };
 
+  String _personalityDescription(AiPersonality personality) => switch (personality) {
+    AiPersonality.conservative => 'Minimum main bet, cautious play, no side bets.',
+    AiPersonality.aggressive => 'Large main bets, bold play, frequent side bets.',
+    AiPersonality.balanced => 'Midrange main bets and moderate decisions.',
+    AiPersonality.chaos => 'Random main and side bets, unpredictable play.',
+    AiPersonality.basicHero => 'Minimum main bets with basic-strategy play.',
+    AiPersonality.funGuy => 'Random smaller bets with relaxed play.',
+  };
+
   Future<void> _changeAiPersonality(String id) async {
     final game = widget.game;
     if (!game.canManageSeats) return;
@@ -57,15 +66,15 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     final selected = await showModalBottomSheet<AiPersonality>(
       context: context,
       isScrollControlled: true,
-      builder: (context) => SafeArea(child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+      builder: (context) => SafeArea(child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(title: Text('${game.aiNames[id] ?? id} - Personality'),
-            subtitle: const Text('Choosing a preset resets custom betting settings.')),
+            subtitle: const Text('Presets control betting, side bets, and playing decisions.')),
           for (final personality in AiPersonality.values)
             ListTile(
               key: ValueKey('ai-personality-${personality.name}'),
               title: Text(_personalityName(personality)),
+              subtitle: Text(_personalityDescription(personality)),
               leading: Icon(personality == current
                 ? Icons.radio_button_checked : Icons.radio_button_unchecked),
               selected: personality == current,
@@ -73,51 +82,11 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
             ),
           TextButton(onPressed: () => Navigator.pop(context),
             child: const Text('Cancel')),
-        ],
+        ]),
       )),
     );
     if (!mounted || selected == null || !game.canManageSeats) return;
     _run(() => game.configureAiPersonality(id, selected));
-  }
-
-  Future<void> _configureAi(String id) async {
-    final game = widget.game;
-    if (!game.canManageSeats) return;
-    final current = game.aiBettingProfiles[id];
-    if (current == null) return;
-    var multiplier = current.mainBetMultiplier;
-    var sideBet = current.placeSideBet;
-    final save = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(child: StatefulBuilder(
-        builder: (context, update) => Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('${game.aiNames[id] ?? id} - Betting',
-              style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            const Text('Main bet as a multiple of the table minimum'),
-            Wrap(spacing: 8, children: [
-              for (final value in [1, 2, 3, 4, 5])
-                ChoiceChip(label: Text('${value}x'),
-                  selected: multiplier == value,
-                  onSelected: (_) => update(() => multiplier = value)),
-            ]),
-            SwitchListTile(title: const Text('Place side bet when affordable'),
-              value: sideBet,
-              onChanged: (value) => update(() => sideBet = value)),
-            FilledButton(onPressed: () => Navigator.pop(context, true),
-              child: const Text('Save AI Betting')),
-            TextButton(onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
-          ]),
-        ),
-      )),
-    );
-    if (!mounted || save != true) return;
-    _run(() => game.configureAiBetting(id,
-      mainBetMultiplier: multiplier, placeSideBet: sideBet));
   }
 
   Future<void> _selectOccupiedSeat(int position) async {
@@ -137,11 +106,9 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
           ListTile(key: ValueKey('change-ai-personality-$aiId'),
             leading: const Icon(Icons.psychology_outlined),
             title: const Text('Change Personality'),
+            subtitle: personality == null ? null
+              : Text(_personalityDescription(personality)),
             onTap: () => Navigator.pop(context, 'personality')),
-          ListTile(key: ValueKey('configure-ai-$aiId'),
-            leading: const Icon(Icons.tune),
-            title: const Text('Configure AI Betting'),
-            onTap: () => Navigator.pop(context, 'configure')),
           ListTile(key: ValueKey('remove-ai-$aiId'),
             leading: const Icon(Icons.person_remove_outlined),
             title: const Text('Remove AI'),
@@ -159,9 +126,7 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     if (!mounted || choice == null) return;
     if (choice == 'personality') {
       await _changeAiPersonality(aiId);
-    } else if (choice == 'configure') {
-      await _configureAi(aiId);
-    } else {
+    } else if (choice == 'remove' || choice == 'take') {
       _run(() {
         game.removeAi(aiId);
         if (choice == 'take') _localSeatPosition = position;
