@@ -115,7 +115,7 @@ class BlackjackTableScreen extends StatelessWidget {
                 ]),
             ],
           ),
-          if (showLocalSideResult)
+          if (showLocalSideResult && ownSideResult != null)
             SideBetResultLabel(key: const ValueKey('local-side-result'),
               stakeUnits: ownSideResult.stakeUnits, won: ownSideResult.won),
         ],
