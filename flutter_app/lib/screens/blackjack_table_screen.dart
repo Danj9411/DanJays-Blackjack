@@ -13,7 +13,7 @@ import '../widgets/table_corner_stage.dart';
 class BlackjackTableScreen extends StatelessWidget {
   const BlackjackTableScreen({super.key, this.view, this.viewerId, this.controls,
     this.activeHandId, this.minimumBetUnits, this.maximumBetUnits,
-    this.localSeatPosition = 4, this.onEmptySeatTap,
+    this.localSeatPosition = 4, this.onEmptySeatTap, this.onOccupiedSeatTap,
     this.participantPositions = const {}})
       : assert(view == null || viewerId != null),
         assert(localSeatPosition >= 1 && localSeatPosition <= 7);
@@ -25,6 +25,7 @@ class BlackjackTableScreen extends StatelessWidget {
   final int? maximumBetUnits;
   final int localSeatPosition;
   final ValueChanged<int>? onEmptySeatTap;
+  final ValueChanged<int>? onOccupiedSeatTap;
   final Map<String, int> participantPositions;
   static String money(int units) => '\$${(units / 4).toStringAsFixed(2)}';
 
@@ -160,7 +161,9 @@ class BlackjackTableScreen extends StatelessWidget {
             TableCornerStage(
               seating: CrescentSeating(player: localSeat,
                 aiPresent: otherIds.isNotEmpty, assignments: assignments,
-                onEmptySeatTap: onEmptySeatTap),
+                localSeatPosition: localSeatPosition,
+                onEmptySeatTap: onEmptySeatTap,
+                onOccupiedSeatTap: onOccupiedSeatTap),
               controls: controls),
           ]),
         )),
