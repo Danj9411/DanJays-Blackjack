@@ -14,6 +14,8 @@ class LocalTableSettingsScreen extends StatefulWidget {
 class _LocalTableSettingsScreenState extends State<LocalTableSettingsScreen> {
   late final TextEditingController _minimum;
   late final TextEditingController _maximum;
+  late final TextEditingController _sideMinimum;
+  late final TextEditingController _sideMaximum;
   late int _chipUnits;
   late int _decks;
   late bool _soft17;
@@ -28,6 +30,9 @@ class _LocalTableSettingsScreenState extends State<LocalTableSettingsScreen> {
     _minimum = TextEditingController(text: _money(settings.minimumBetUnits));
     _maximum = TextEditingController(text: settings.maximumBetUnits == null
         ? '' : _money(settings.maximumBetUnits!));
+    _sideMinimum = TextEditingController(text: _money(settings.sideMinimumBetUnits));
+    _sideMaximum = TextEditingController(text: settings.sideMaximumBetUnits == null
+        ? '' : _money(settings.sideMaximumBetUnits!));
     _chipUnits = settings.smallestChipUnits;
     _decks = settings.decks;
     _soft17 = settings.dealerHitsSoft17;
@@ -51,14 +56,21 @@ class _LocalTableSettingsScreenState extends State<LocalTableSettingsScreen> {
     if (_saving) return;
     final minimum = _units(_minimum.text);
     final maximum = _maximum.text.trim().isEmpty ? null : _units(_maximum.text);
+    final sideMinimum = _units(_sideMinimum.text);
+    final sideMaximum = _sideMaximum.text.trim().isEmpty
+        ? null : _units(_sideMaximum.text);
     if (minimum == null ||
-        (_maximum.text.trim().isNotEmpty && maximum == null)) {
+        (_maximum.text.trim().isNotEmpty && maximum == null) ||
+        sideMinimum == null ||
+        (_sideMaximum.text.trim().isNotEmpty && sideMaximum == null)) {
       setState(() => _error = 'Enter dollar amounts in \$0.25 increments.');
       return;
     }
     final settings = LocalTableSettings(
       minimumBetUnits: minimum,
       maximumBetUnits: maximum,
+      sideMinimumBetUnits: sideMinimum,
+      sideMaximumBetUnits: sideMaximum,
       smallestChipUnits: _chipUnits,
       decks: _decks,
       dealerHitsSoft17: _soft17,
@@ -88,6 +100,8 @@ class _LocalTableSettingsScreenState extends State<LocalTableSettingsScreen> {
   void dispose() {
     _minimum.dispose();
     _maximum.dispose();
+    _sideMinimum.dispose();
+    _sideMaximum.dispose();
     super.dispose();
   }
 
@@ -152,10 +166,29 @@ class _LocalTableSettingsScreenState extends State<LocalTableSettingsScreen> {
                   ),
                   SwitchListTile(
                     title: const Text('Enable Side Bets'),
-                    subtitle: const Text('Allows AI side wagers in new games. Player side-bet controls are coming next.'),
+                    subtitle: const Text('Allow players and AI to place side wagers.'),
                     value: _sideBets,
                     onChanged: (value) => setState(() => _sideBets = value),
                   ),
+                  if (_sideBets) ...[
+                    const SizedBox(height: 8),
+                    Text('Side Bet Limits', style: TextStyle(fontSize: 20, color: gold)),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _sideMinimum,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(labelText: 'Side bet minimum (dollars)'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _sideMaximum,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(
+                        labelText: 'Side bet maximum (dollars)',
+                        helperText: 'Leave blank for no side-bet maximum',
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   const Text('Settings apply to new local games only and are saved on this device.'),
                   if (_error != null)
