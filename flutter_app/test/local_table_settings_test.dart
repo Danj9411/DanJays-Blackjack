@@ -48,27 +48,39 @@ void main() {
     expect(game.session.currentRound, isNotNull);
   });
 
-  test('disabled side bets suppress AI side wagers even with side-bet preset', () {
+  test('disabled side bets suppress even an AI configured to place one', () {
     final game = LocalGameSession.create();
-    game.configureAiPersonality(LocalGameSession.aiId, AiPersonality.basicHero);
+    game.configureAiBetting(LocalGameSession.aiId,
+        mainBetMultiplier: 1, placeSideBet: true);
     game.betAndDeal(game.minimumBetUnits);
-    // Once the round starts, proposed bets are cleared from the session.
-    // The funded round retains the actual accepted side stakes.
+    // The funded round, not the cleared proposal map, records accepted stakes.
     expect(game.session.currentRound, isNotNull);
     expect(game.session.currentRound!.sideStakes, isEmpty);
   });
 
-  test('enabled side bets fund AI preset side wager', () {
+  test('enabled side bets fund an AI configured to place one', () {
     final game = LocalGameSession.create(
       settings: const LocalTableSettings(sideBetsEnabled: true),
     );
-    game.configureAiPersonality(LocalGameSession.aiId, AiPersonality.basicHero);
+    // This legacy configuration path is deterministic; personality presets
+    // may choose not to place a side bet on any particular round.
+    game.configureAiBetting(LocalGameSession.aiId,
+        mainBetMultiplier: 1, placeSideBet: true);
     game.betAndDeal(game.minimumBetUnits);
     expect(game.session.currentRound, isNotNull);
     expect(game.session.currentRound!.sideStakes[LocalGameSession.aiId],
         game.minimumBetUnits);
     expect(game.session.currentRound!.sideStakes.containsKey(LocalGameSession.playerId),
         isFalse);
+  });
+
+  test('BasicHero never places side bets even when the table allows them', () {
+    final game = LocalGameSession.create(
+      settings: const LocalTableSettings(sideBetsEnabled: true),
+    );
+    game.configureAiPersonality(LocalGameSession.aiId, AiPersonality.basicHero);
+    game.betAndDeal(game.minimumBetUnits);
+    expect(game.session.currentRound!.sideStakes, isEmpty);
   });
 
   testWidgets('settings screen saves rules for the next local game', (tester) async {
