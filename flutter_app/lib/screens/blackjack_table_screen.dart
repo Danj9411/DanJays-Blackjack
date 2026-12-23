@@ -75,10 +75,14 @@ class BlackjackTableScreen extends StatelessWidget {
             children: [for (var i = 0; i < hands.length; i++)
               Column(key: ValueKey('hand-${hands[i].handId}'),
                 mainAxisSize: MainAxisSize.min, children: [
-                  Text('Hand ${i + 1}${hands[i].wagerUnits == null ? '' : ' ${money(hands[i].wagerUnits!)}'}',
-                    style: TextStyle(color: gold,
+                  if (hands.length > 1)
+                    Text('Hand ${i + 1}', style: TextStyle(color: gold,
                       fontWeight: activeHandId == hands[i].handId
                         ? FontWeight.bold : FontWeight.normal)),
+                  if (hands[i].total != null)
+                    Text(handTotalLabel(hands[i]),
+                      key: ValueKey('hand-total-${hands[i].handId}'),
+                      style: TextStyle(color: gold)),
                   const SizedBox(height: 2),
                   DecoratedBox(
                     decoration: BoxDecoration(border: Border(
@@ -86,9 +90,9 @@ class BlackjackTableScreen extends StatelessWidget {
                         color: activeHandId == hands[i].handId
                           ? gold : const Color(0x00000000), width: 2))),
                     child: BlackjackCardRow(cards: hands[i].cards, compact: true)),
-                  if (hands[i].total != null)
-                    Text(handTotalLabel(hands[i]),
-                      key: ValueKey('hand-total-${hands[i].handId}'),
+                  if (hands[i].wagerUnits != null)
+                    Text('Bet: ${money(hands[i].wagerUnits!)}',
+                      key: ValueKey('hand-bet-${hands[i].handId}'),
                       style: TextStyle(color: gold)),
                   if (hands[i].settledOutcome != null && hands[i].netResultUnits != null)
                     HandResultLabel(outcome: hands[i].settledOutcome!,
