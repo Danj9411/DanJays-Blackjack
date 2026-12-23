@@ -14,7 +14,7 @@ class BlackjackTableScreen extends StatelessWidget {
   const BlackjackTableScreen({super.key, this.view, this.viewerId, this.controls,
     this.activeHandId, this.minimumBetUnits, this.maximumBetUnits,
     this.localSeatPosition = 4, this.onEmptySeatTap, this.onOccupiedSeatTap,
-    this.participantPositions = const {}})
+    this.participantPositions = const {}, this.participantNames = const {}})
       : assert(view == null || viewerId != null),
         assert(localSeatPosition >= 1 && localSeatPosition <= 7);
   final TableView? view;
@@ -27,6 +27,7 @@ class BlackjackTableScreen extends StatelessWidget {
   final ValueChanged<int>? onEmptySeatTap;
   final ValueChanged<int>? onOccupiedSeatTap;
   final Map<String, int> participantPositions;
+  final Map<String, String> participantNames;
   static String money(int units) => '\$${(units / 4).toStringAsFixed(2)}';
 
   @override
@@ -100,7 +101,7 @@ class BlackjackTableScreen extends StatelessWidget {
       SeatAssignment(position: localSeatPosition, occupant: localSeat),
       for (var i = 0; i < otherIds.length && i < otherPositions.length; i++)
         SeatAssignment(position: otherPositions[i], occupant: CasinoSeat(
-          label: 'Seat ${otherPositions[i]}',
+          label: participantNames[otherIds[i]] ?? 'Seat ${otherPositions[i]}',
           kind: participantPositions.containsKey(otherIds[i]) || i == 0
               ? 'AI player' : 'Player',
           active: snapshot?.activePlayerId == otherIds[i],
