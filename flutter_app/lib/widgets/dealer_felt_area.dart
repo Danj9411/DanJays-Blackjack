@@ -1,10 +1,11 @@
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'package:material_ui/material_ui.dart';
 import '../theme/casino_theme.dart';
-import 'blackjack_card_row.dart';
+import 'blackjack_card_widget.dart';
 import 'dealer_chip_tray.dart';
 
-/// A compact, phase-invariant dealer footprint keeps the crescent stationary.
+/// The dealer has room to spread cards horizontally, unlike player seats.
+/// Keeping this area fixed-height prevents the crescent shifting by phase.
 class DealerFeltArea extends StatelessWidget {
   const DealerFeltArea({super.key, required this.cards, this.hiddenCount = 0,
     this.finalTotal, this.finalSoft = false});
@@ -13,11 +14,28 @@ class DealerFeltArea extends StatelessWidget {
   final int? finalTotal;
   final bool finalSoft;
 
-  static const double fixedHeight = 190;
+  static const double fixedHeight = 175;
+  static const double cardStep = 25;
 
   @override
   Widget build(BuildContext context) {
     final gold = CasinoPalette.classicGreen.accent;
+    final count = cards.length + hiddenCount;
+    final cardRow = count == 0
+        ? const Text('No cards dealt')
+        : SizedBox(
+            key: const ValueKey('dealer-horizontal-fan'),
+            width: BlackjackCardWidget.compactWidth + (count - 1) * cardStep,
+            height: BlackjackCardWidget.compactHeight,
+            child: Stack(children: [
+              for (var i = 0; i < cards.length; i++)
+                Positioned(left: i * cardStep, top: 0,
+                  child: BlackjackCardWidget.face(cards[i], compact: true)),
+              for (var i = 0; i < hiddenCount; i++)
+                Positioned(left: (cards.length + i) * cardStep, top: 0,
+                  child: const BlackjackCardWidget.back(compact: true)),
+            ]),
+          );
     return SizedBox(
       key: const ValueKey('dealer-felt-area'),
       height: fixedHeight,
@@ -27,12 +45,9 @@ class DealerFeltArea extends StatelessWidget {
           const SizedBox(height: 6),
           Text('Dealer', style: TextStyle(color: gold, fontSize: 14)),
           const SizedBox(height: 4),
-          // Reserve the same height in every phase; long fans scale inside it.
-          SizedBox(height: 112, width: 240,
+          SizedBox(height: BlackjackCardWidget.compactHeight, width: 260,
             child: FittedBox(fit: BoxFit.scaleDown,
-              alignment: Alignment.topCenter,
-              child: BlackjackCardRow(
-                cards: cards, hiddenCount: hiddenCount, compact: true))),
+              alignment: Alignment.topCenter, child: cardRow)),
         ]),
         if (finalTotal != null)
           Positioned(right: 8, bottom: 0,
