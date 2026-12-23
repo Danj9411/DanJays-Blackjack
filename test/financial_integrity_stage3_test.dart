@@ -1,7 +1,19 @@
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
+import 'package:danjays_blackjack_core/src/side_bets.dart';
 import 'package:test/test.dart';
 
 PlayingCard c(int id, Rank rank) => PlayingCard(id, rank, Suit.clubs);
+
+class _FailingSideBetRule extends SideBetRule {
+  @override
+  String get id => 'forcedFailure';
+  @override
+  int get profitMultiplier => 1;
+  @override
+  bool wins(List<PlayingCard> playerOpeningCards, PlayingCard dealerUpcard) {
+    throw StateError('Simulated side-bet evaluation failure');
+  }
+}
 
 PoolLedger makePool() {
   final pool = PoolLedger(minimumBetUnits: 5);
@@ -21,25 +33,31 @@ void main() {
     final beforePot = pool.potUnits;
     final cards = [
       c(1, Rank.ace), c(2, Rank.two),
-      c(3, Rank.nine), c(4, Rank.three),
+      c(3, Rank.king), c(4, Rank.three),
     ];
     final shoe = Shoe.ordered(cards);
     final seat = RoundSeat('p');
     final round = BlackjackRound(shoe, [seat]);
-    final funded = FundedRound(pool, round, {'p': 5});
-    // Non-natural 20 remains active; fail after standing when dealer must draw.
-    funded.start();
-    expect(round.phase, RoundPhase.playerTurns);
-    expect(() => funded.act('p', PlayerAction.stand), throwsStateError);
-    expect(pool.isBetting, isTrue);
+    final funded = FundedRound(pool, round, {'p': 5},
+      sideStakes: {'p': 5}, sideBetRule: _FailingSideBetRule());
+    // Fail during side-bet evaluation after dealing, so the entire start
+    // transaction must restore the shoe, pool, hands and dealer.
+    expect(() => funded.start(), throwsStateError);
+    expect(pool.isBetting, isFalse);
+    expect(pool.potUnits, beforePot);
+    expect([for (final m in pool.members) m.balanceUnits], beforeBalances);
     expect(poolTotal(pool), beforeTotal);
-    expect(round.phase, RoundPhase.playerTurns);
-    expect(round.holeCardRevealed, isFalse);
-    expect(seat.hands.first.finished, isFalse);
-    expect(shoe.remaining, 0);
-    // Abort the open betting window to restore the pre-round pool balances.
-    // Failed action rollback is tested separately from failed initialization.
-    expect(funded.wagers.escrow, {'p-h1': 5});
+    expect(round.phase, RoundPhase.notStarted);
+    expect(round.dealerCards, isEmpty);
+    expect(round.visibleCards, isEmpty);
+    expect(seat.hands.first.cards, isEmpty);
+    expect(shoe.remaining, 4);
+    expect(() => funded.wagers, throwsStateError);
+    expect(shoe.drawMany(4).map((card) => card.id).toList(), [1, 2, 3, 4]);
+    final newWindow = pool.beginBetting();
+    expect(pool.isBetting, isTrue);
+    pool.abortBetting(newWindow);
+    expect(pool.isBetting, isFalse);
   });
 
   test('failed settlement funding preserves escrow and total money', () {
