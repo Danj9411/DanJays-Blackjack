@@ -53,6 +53,8 @@ class LocalGameSession {
         decks: chosen.decks,
         dealerHitsSoft17: chosen.dealerHitsSoft17,
       ),
+      sideMinimumBetUnits: chosen.sideMinimumBetUnits,
+      sideMaximumBetUnits: chosen.sideMaximumBetUnits,
     );
     session.openBetting(const [playerId, aiId]);
     return LocalGameSession._(session, chosen);
@@ -152,6 +154,8 @@ class LocalGameSession {
   int get minimumBetUnits => session.pool.minimumBetUnits;
   int get smallestChipUnits => settings.smallestChipUnits;
   int? get maximumBetUnits => settings.maximumBetUnits;
+  int get sideMinimumBetUnits => settings.sideMinimumBetUnits;
+  int? get sideMaximumBetUnits => settings.sideMaximumBetUnits;
   int get affordableBetUnits => playerView.viewerBalanceUnits;
 
   String? get activeHumanHandId {
@@ -173,9 +177,9 @@ class LocalGameSession {
     }
     if (sideBetUnits < 0 ||
         (sideBetUnits > 0 && (!settings.sideBetsEnabled ||
-            sideBetUnits < minimumBetUnits ||
+            sideBetUnits < sideMinimumBetUnits ||
             sideBetUnits % smallestChipUnits != 0 ||
-            (maximumBetUnits != null && sideBetUnits > maximumBetUnits!))) ||
+            (sideMaximumBetUnits != null && sideBetUnits > sideMaximumBetUnits!))) ||
         units + sideBetUnits > affordableBetUnits) {
       throw ArgumentError.value(sideBetUnits, 'sideBetUnits',
           'Invalid, disabled, or unaffordable side wager');
@@ -192,21 +196,21 @@ class LocalGameSession {
         main = profile.mainWager(minimumBetUnits, bankroll,
           maximumUnits: maximumBetUnits);
         side = settings.sideBetsEnabled
-            ? profile.sideWager(minimumBetUnits, bankroll - main)
+            ? profile.sideWager(sideMinimumBetUnits, bankroll - main)
             : null;
       } else {
         final personality = _personalityBets[id]!;
         main = personality.mainWager(minimumBetUnits, maximumBetUnits, bankroll);
         side = settings.sideBetsEnabled
-            ? personality.sideWager(minimumBetUnits, maximumBetUnits,
+            ? personality.sideWager(sideMinimumBetUnits, sideMaximumBetUnits,
                 bankroll - main)
             : null;
       }
       if (main < minimumBetUnits || main > bankroll ||
           (maximumBetUnits != null && main > maximumBetUnits!) ||
-          (side != null && (side < minimumBetUnits ||
+          (side != null && (side < sideMinimumBetUnits ||
               side > bankroll - main ||
-              (maximumBetUnits != null && side > maximumBetUnits!)))) {
+              (sideMaximumBetUnits != null && side > sideMaximumBetUnits!)))) {
         throw StateError('AI wager failed affordability or table-limit validation');
       }
       plans[id] = (main, side);
