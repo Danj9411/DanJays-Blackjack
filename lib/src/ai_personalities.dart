@@ -47,7 +47,7 @@ class AiPersonalityBets {
       AiPersonality.aggressive => min(cap, bankroll * 3 ~/ 5),
       AiPersonality.chaos => _randomBetween(minimum, cap),
     };
-    return desired.clamp(minimum, cap);
+    return max(minimum, min(desired, cap));
   }
 
   int _randomBetween(int low, int high) => low + random.nextInt(high - low + 1);
