@@ -252,11 +252,21 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
       betLabel = Text('Current Bet: ${BlackjackTableScreen.money(_betUnits)}',
         key: const ValueKey('current-bet'),
         style: TextStyle(color: gold, fontSize: 20, fontWeight: FontWeight.bold));
+      final validBet = BetInputValidator.validate(
+        (_betUnits / 4).toStringAsFixed(2),
+        minimumUnits: game.minimumBetUnits,
+        maximumUnits: game.maximumBetUnits,
+        affordableUnits: game.affordableBetUnits,
+        smallestChipUnits: game.smallestChipUnits,
+      ).isValid;
       rightControls.add(FilledButton(
-        onPressed: _placeBet,
+        key: const ValueKey('place-bet-and-deal'),
+        onPressed: validBet ? _placeBet : null,
         style: FilledButton.styleFrom(
           backgroundColor: gold,
           foregroundColor: const Color(0xFF123526),
+          disabledBackgroundColor: const Color(0xFF777777),
+          disabledForegroundColor: const Color(0xFFDDDDDD),
           minimumSize: const Size(180, 44),
         ),
         child: const Text('Place Bet & Deal'),
