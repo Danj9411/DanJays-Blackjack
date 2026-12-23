@@ -29,11 +29,15 @@ void main() {
     final fan = find.byKey(const ValueKey('participant-stack-fan-ai'));
     expect(fan, findsOneWidget);
     expect(tester.getSize(fan).width, 160);
+    final stack = tester.widget<Stack>(find.descendant(
+      of: fan, matching: find.byType(Stack)).first);
+    expect(stack.children.map((child) => (child as Positioned).left),
+      [0, 32, 64, 96]);
     for (var i = 0; i < 4; i++) {
       expect(tester.widget<BlackjackCardRow>(find.byKey(
         ValueKey('participant-cards-ai-h$i'))).collapsed, isTrue);
     }
-    expect(find.text('Net: \$0.00'), findsOneWidget);
+    expect(find.text('\$0.00'), findsOneWidget);
     expect(find.byKey(const ValueKey('participant-combined-net-ai')), findsOneWidget);
     expect(find.byKey(const ValueKey('settled-hand-result')), findsNothing);
     expect(tester.takeException(), isNull);

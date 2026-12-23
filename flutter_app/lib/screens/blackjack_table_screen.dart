@@ -46,6 +46,14 @@ class BlackjackTableScreen extends StatelessWidget {
     final compact = layout.isCompact;
     final ownSeats = snapshot?.seats.where((s) => s.playerId == viewerId).toList() ?? <SeatView>[];
     final hands = [for (final seat in ownSeats) ...seat.hands];
+    final publicHands = [
+      for (final seat in snapshot?.seats ?? const <SeatView>[]) ...seat.hands,
+    ];
+    final mainSettlementFunding = snapshot?.phase == SessionPhase.settlementPending &&
+        snapshot?.sideBetSettlementPending == false &&
+        publicHands.isNotEmpty && publicHands.every((hand) => hand.finished);
+    final collapseAllHands = mainSettlementFunding ||
+        snapshot?.phase == SessionPhase.roundSettled;
     final others = snapshot?.seats.where((s) => s.playerId != viewerId).toList() ?? <SeatView>[];
     final otherIds = <String>{
       ...?snapshot?.bettingPlayers.where((id) => id != viewerId),
@@ -102,7 +110,7 @@ class BlackjackTableScreen extends StatelessWidget {
                       key: ValueKey('cards-${hands[i].handId}'),
                       cards: hands[i].cards,
                       compact: true,
-                      collapsed: hands.length > 1 &&
+                      collapsed: collapseAllHands || hands.length > 1 &&
                           (splitSummary || activeHandId != hands[i].handId))),
                   if (hands[i].wagerUnits != null)
                     Text(money(hands[i].wagerUnits!),
@@ -183,10 +191,11 @@ class BlackjackTableScreen extends StatelessWidget {
                       ]),
                     )
                   else
-                    ParticipantHandDisplay(hand: participantHands.single),
+                    ParticipantHandDisplay(
+                      hand: participantHands.single, collapsed: collapseAllHands),
                   if (settledMulti) ...[
                     const SizedBox(height: 4),
-                    Text('Net: ${net > 0 ? '+' : net < 0 ? '-' : ''}${money(net.abs())}',
+                    Text('${net > 0 ? '+' : net < 0 ? '-' : ''}${money(net.abs())}',
                       key: ValueKey('participant-combined-net-${otherIds[i]}'),
                       textAlign: TextAlign.center,
                       style: TextStyle(fontWeight: FontWeight.bold,
