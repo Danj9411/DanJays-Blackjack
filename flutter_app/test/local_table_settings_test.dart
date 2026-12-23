@@ -3,9 +3,13 @@ import 'package:danjays_blackjack_app/local/local_table_settings.dart';
 import 'package:danjays_blackjack_app/screens/local_table_settings_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
-  setUp(() => LocalTablePreferences.current = const LocalTableSettings());
+  setUp(() {
+    SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
+    LocalTablePreferences.current = const LocalTableSettings();
+  });
   tearDown(() => LocalTablePreferences.current = const LocalTableSettings());
 
   test('invalid chip multiples, inverted limits and impossible buy-ins are rejected', () {
@@ -49,7 +53,7 @@ void main() {
     await tester.enterText(find.byType(TextField).at(1), '10.00');
     await tester.ensureVisible(find.text('Save Settings'));
     await tester.tap(find.text('Save Settings'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(LocalTablePreferences.current.minimumBetUnits, 8);
     expect(LocalTablePreferences.current.maximumBetUnits, 40);
     expect(LocalGameSession.create().minimumBetUnits, 8);
