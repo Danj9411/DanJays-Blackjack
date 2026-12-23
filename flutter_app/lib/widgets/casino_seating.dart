@@ -45,10 +45,18 @@ class CasinoSeat extends StatelessWidget {
       return SizedBox(
         key: ValueKey('seat-$label'),
         width: 180, height: 180,
-        child: Stack(alignment: Alignment.topCenter, children: [
+        child: Stack(clipBehavior: Clip.none,
+          alignment: Alignment.topCenter, children: [
           if (child != null)
             Positioned(top: 0, left: 0, right: 0, height: 130,
-              child: FittedBox(fit: BoxFit.scaleDown, child: child!)),
+              // Keep the seat and name anchored while the card content grows
+              // upward and outward. Unlike FittedBox this never shrinks cards.
+              child: OverflowBox(
+                alignment: Alignment.bottomCenter,
+                minWidth: 0, maxWidth: 360,
+                minHeight: 0, maxHeight: 320,
+                child: child!,
+              )),
           if (vacant)
             Positioned(bottom: 34, child: spot),
           Positioned(bottom: 0, left: 0, right: 0, child: identity),
