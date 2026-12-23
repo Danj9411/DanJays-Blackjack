@@ -4,6 +4,7 @@ import '../layout/table_layout.dart';
 import '../theme/casino_theme.dart';
 import '../widgets/blackjack_card_row.dart';
 import '../widgets/casino_seating.dart';
+import '../widgets/dealer_crescent_composition.dart';
 import '../widgets/dealer_felt_area.dart';
 import '../widgets/hand_result_label.dart';
 import '../widgets/participant_hand_display.dart';
@@ -149,17 +150,17 @@ class BlackjackTableScreen extends StatelessWidget {
                 ])),
               SizedBox(height: layout.controlSpacing),
             ],
-            DealerFeltArea(
-              cards: snapshot?.dealerCards ?? const <CardFace>[],
-              hiddenCount: snapshot?.hiddenDealerCardCount ?? 0,
-              finalTotal: snapshot?.dealerFinalTotal,
-              finalSoft: snapshot?.dealerFinalSoft ?? false),
-            SizedBox(height: layout.controlSpacing),
-            TableCornerStage(
-              seating: CrescentSeating(player: localSeat,
-                aiPresent: otherIds.isNotEmpty, assignments: assignments,
-                onEmptySeatTap: onEmptySeatTap),
-              controls: controls),
+            DealerCrescentComposition(
+              dealer: DealerFeltArea(
+                cards: snapshot?.dealerCards ?? const <CardFace>[],
+                hiddenCount: snapshot?.hiddenDealerCardCount ?? 0,
+                finalTotal: snapshot?.dealerFinalTotal,
+                finalSoft: snapshot?.dealerFinalSoft ?? false),
+              tableStage: TableCornerStage(
+                seating: CrescentSeating(player: localSeat,
+                  aiPresent: otherIds.isNotEmpty, assignments: assignments,
+                  onEmptySeatTap: onEmptySeatTap),
+                controls: controls)),
           ]),
         )),
       )),
