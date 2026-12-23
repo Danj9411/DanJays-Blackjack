@@ -17,6 +17,7 @@ class _LocalTableSettingsScreenState extends State<LocalTableSettingsScreen> {
   late int _chipUnits;
   late int _decks;
   late bool _soft17;
+  late bool _sideBets;
   bool _saving = false;
   String? _error;
 
@@ -30,6 +31,7 @@ class _LocalTableSettingsScreenState extends State<LocalTableSettingsScreen> {
     _chipUnits = settings.smallestChipUnits;
     _decks = settings.decks;
     _soft17 = settings.dealerHitsSoft17;
+    _sideBets = settings.sideBetsEnabled;
   }
 
   static String _money(int units) => (units / 4).toStringAsFixed(2);
@@ -60,6 +62,7 @@ class _LocalTableSettingsScreenState extends State<LocalTableSettingsScreen> {
       smallestChipUnits: _chipUnits,
       decks: _decks,
       dealerHitsSoft17: _soft17,
+      sideBetsEnabled: _sideBets,
     );
     try {
       settings.validate();
@@ -146,6 +149,12 @@ class _LocalTableSettingsScreenState extends State<LocalTableSettingsScreen> {
                     title: const Text('Dealer hits soft 17'),
                     value: _soft17,
                     onChanged: (value) => setState(() => _soft17 = value),
+                  ),
+                  SwitchListTile(
+                    title: const Text('Enable Side Bets'),
+                    subtitle: const Text('Allows AI side wagers in new games. Player side-bet controls are coming next.'),
+                    value: _sideBets,
+                    onChanged: (value) => setState(() => _sideBets = value),
                   ),
                   const SizedBox(height: 8),
                   const Text('Settings apply to new local games only and are saved on this device.'),

@@ -181,12 +181,16 @@ class LocalGameSession {
         final profile = aiBettingProfiles[id]!;
         main = profile.mainWager(minimumBetUnits, bankroll,
           maximumUnits: maximumBetUnits);
-        side = profile.sideWager(minimumBetUnits, bankroll - main);
+        side = settings.sideBetsEnabled
+            ? profile.sideWager(minimumBetUnits, bankroll - main)
+            : null;
       } else {
         final personality = _personalityBets[id]!;
         main = personality.mainWager(minimumBetUnits, maximumBetUnits, bankroll);
-        side = personality.sideWager(minimumBetUnits, maximumBetUnits,
-          bankroll - main);
+        side = settings.sideBetsEnabled
+            ? personality.sideWager(minimumBetUnits, maximumBetUnits,
+                bankroll - main)
+            : null;
       }
       if (main < minimumBetUnits || main > bankroll ||
           (maximumBetUnits != null && main > maximumBetUnits!) ||

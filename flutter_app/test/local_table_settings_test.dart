@@ -1,6 +1,7 @@
 import 'package:danjays_blackjack_app/local/local_game_session.dart';
 import 'package:danjays_blackjack_app/local/local_table_settings.dart';
 import 'package:danjays_blackjack_app/screens/local_table_settings_screen.dart';
+import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -47,16 +48,37 @@ void main() {
     expect(game.session.currentRound, isNotNull);
   });
 
+  test('disabled side bets suppress AI side wagers even with side-bet preset', () {
+    final game = LocalGameSession.create();
+    game.configureAiPersonality(LocalGameSession.aiId, AiPersonality.basicHero);
+    game.betAndDeal(game.minimumBetUnits);
+    expect(game.session.submittedSideBets, isEmpty);
+  });
+
+  test('enabled side bets allow AI preset side wager', () {
+    final game = LocalGameSession.create(
+      settings: const LocalTableSettings(sideBetsEnabled: true),
+    );
+    game.configureAiPersonality(LocalGameSession.aiId, AiPersonality.basicHero);
+    game.betAndDeal(game.minimumBetUnits);
+    expect(game.session.submittedSideBets[LocalGameSession.aiId],
+        game.minimumBetUnits);
+  });
+
   testWidgets('settings screen saves rules for the next local game', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: LocalTableSettingsScreen()));
     expect(find.text('Local Table Settings'), findsOneWidget);
     await tester.enterText(find.byType(TextField).at(0), '2.00');
     await tester.enterText(find.byType(TextField).at(1), '10.00');
+    await tester.ensureVisible(find.text('Enable Side Bets'));
+    await tester.tap(find.text('Enable Side Bets'));
     await tester.ensureVisible(find.text('Save Settings'));
     await tester.tap(find.text('Save Settings'));
     await tester.pumpAndSettle();
     expect(LocalTablePreferences.current.minimumBetUnits, 8);
     expect(LocalTablePreferences.current.maximumBetUnits, 40);
+    expect(LocalTablePreferences.current.sideBetsEnabled, isTrue);
     expect(LocalGameSession.create().minimumBetUnits, 8);
+    expect(LocalGameSession.create().settings.sideBetsEnabled, isTrue);
   });
 }

@@ -10,6 +10,7 @@ class LocalTableSettings {
     this.smallestChipUnits = 1,
     this.decks = 4,
     this.dealerHitsSoft17 = false,
+    this.sideBetsEnabled = false,
   }) : maximumBetUnits = maximumBetUnits == -1
           ? minimumBetUnits * 5 : maximumBetUnits;
 
@@ -19,6 +20,8 @@ class LocalTableSettings {
   final int smallestChipUnits;
   final int decks;
   final bool dealerHitsSoft17;
+  /// Side bets are opt-in until their complete table UI is available.
+  final bool sideBetsEnabled;
 
   void validate() {
     if (smallestChipUnits <= 0 || minimumBetUnits <= 0 ||
@@ -56,6 +59,8 @@ abstract final class LocalTablePreferences {
       final soft17 = await prefs.getBool('${_prefix}soft17');
       final unlimited = await prefs.getBool('${_prefix}unlimited');
       final max = await prefs.getInt('${_prefix}max');
+      // Older saved preferences have no side-bet key; migrate as disabled.
+      final sideBets = await prefs.getBool('${_prefix}side_bets') ?? false;
       if (min == null || chip == null || decks == null || soft17 == null ||
           unlimited == null || (!unlimited && max == null)) {
         throw const FormatException('Incomplete host settings');
@@ -66,6 +71,7 @@ abstract final class LocalTablePreferences {
         smallestChipUnits: chip,
         decks: decks,
         dealerHitsSoft17: soft17,
+        sideBetsEnabled: sideBets,
       );
       candidate.validate();
       current = candidate;
@@ -86,6 +92,7 @@ abstract final class LocalTablePreferences {
     await prefs.setBool('${_prefix}soft17', settings.dealerHitsSoft17);
     await prefs.setBool('${_prefix}unlimited', settings.maximumBetUnits == null);
     await prefs.setInt('${_prefix}max', settings.maximumBetUnits ?? 0);
+    await prefs.setBool('${_prefix}side_bets', settings.sideBetsEnabled);
     await prefs.setBool('${_prefix}saved', true);
     current = settings;
   }

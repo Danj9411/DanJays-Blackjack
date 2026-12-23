@@ -19,6 +19,7 @@ void main() {
       smallestChipUnits: 2,
       decks: 6,
       dealerHitsSoft17: true,
+      sideBetsEnabled: true,
     );
     await LocalTablePreferences.save(settings);
     LocalTablePreferences.current = const LocalTableSettings();
@@ -28,6 +29,7 @@ void main() {
     expect(LocalTablePreferences.current.smallestChipUnits, 2);
     expect(LocalTablePreferences.current.decks, 6);
     expect(LocalTablePreferences.current.dealerHitsSoft17, isTrue);
+    expect(LocalTablePreferences.current.sideBetsEnabled, isTrue);
   });
 
   test('unlimited maximum remains unlimited after reload', () async {
@@ -35,12 +37,28 @@ void main() {
     LocalTablePreferences.current = const LocalTableSettings();
     await LocalTablePreferences.load();
     expect(LocalTablePreferences.current.maximumBetUnits, isNull);
+    expect(LocalTablePreferences.current.sideBetsEnabled, isFalse);
   });
 
   test('missing preferences load defaults', () async {
     await LocalTablePreferences.load();
     expect(LocalTablePreferences.current.minimumBetUnits, 5);
     expect(LocalTablePreferences.current.maximumBetUnits, 25);
+    expect(LocalTablePreferences.current.sideBetsEnabled, isFalse);
+  });
+
+  test('old saved settings without side-bet key migrate to disabled', () async {
+    final prefs = SharedPreferencesAsync();
+    await prefs.setBool('host_settings_v1_saved', true);
+    await prefs.setInt('host_settings_v1_min', 10);
+    await prefs.setInt('host_settings_v1_chip', 2);
+    await prefs.setInt('host_settings_v1_decks', 4);
+    await prefs.setBool('host_settings_v1_soft17', true);
+    await prefs.setBool('host_settings_v1_unlimited', false);
+    await prefs.setInt('host_settings_v1_max', 50);
+    await LocalTablePreferences.load();
+    expect(LocalTablePreferences.current.minimumBetUnits, 10);
+    expect(LocalTablePreferences.current.sideBetsEnabled, isFalse);
   });
 
   test('invalid stored settings fall back to defaults', () async {
@@ -52,8 +70,10 @@ void main() {
     await prefs.setBool('host_settings_v1_soft17', false);
     await prefs.setBool('host_settings_v1_unlimited', false);
     await prefs.setInt('host_settings_v1_max', 25);
+    await prefs.setBool('host_settings_v1_side_bets', true);
     await LocalTablePreferences.load();
     expect(LocalTablePreferences.current.minimumBetUnits, 5);
     expect(LocalTablePreferences.current.maximumBetUnits, 25);
+    expect(LocalTablePreferences.current.sideBetsEnabled, isFalse);
   });
 }
