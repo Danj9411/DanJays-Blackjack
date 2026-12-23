@@ -17,6 +17,7 @@ class _LocalTableSettingsScreenState extends State<LocalTableSettingsScreen> {
   late int _chipUnits;
   late int _decks;
   late bool _soft17;
+  bool _saving = false;
   String? _error;
 
   @override
@@ -44,7 +45,8 @@ class _LocalTableSettingsScreenState extends State<LocalTableSettingsScreen> {
     return dollars * 4 + cents ~/ 25;
   }
 
-  void _save() {
+  Future<void> _save() async {
+    if (_saving) return;
     final minimum = _units(_minimum.text);
     final maximum = _maximum.text.trim().isEmpty ? null : _units(_maximum.text);
     if (minimum == null ||
@@ -65,8 +67,18 @@ class _LocalTableSettingsScreenState extends State<LocalTableSettingsScreen> {
       setState(() => _error = error.message.toString());
       return;
     }
-    LocalTablePreferences.current = settings;
-    Navigator.of(context).pop();
+    setState(() { _saving = true; _error = null; });
+    try {
+      await LocalTablePreferences.save(settings);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Could not save settings. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -136,17 +148,17 @@ class _LocalTableSettingsScreenState extends State<LocalTableSettingsScreen> {
                     onChanged: (value) => setState(() => _soft17 = value),
                   ),
                   const SizedBox(height: 8),
-                  const Text('Settings apply to new local games only and are retained until the app closes.'),
+                  const Text('Settings apply to new local games only and are saved on this device.'),
                   if (_error != null)
                     Text(_error!, style: const TextStyle(color: Color(0xFFFFB4AB))),
                   const SizedBox(height: 12),
                   FilledButton(
-                    onPressed: _save,
+                    onPressed: _saving ? null : _save,
                     style: FilledButton.styleFrom(
                       backgroundColor: gold,
                       foregroundColor: const Color(0xFF24170C),
                     ),
-                    child: const Text('Save Settings'),
+                    child: Text(_saving ? 'Saving...' : 'Save Settings'),
                   ),
                 ],
               ),

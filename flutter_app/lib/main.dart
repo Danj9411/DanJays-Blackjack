@@ -2,10 +2,15 @@ import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'layout/table_layout.dart';
+import 'local/local_table_settings.dart';
 import 'screens/blackjack_main_menu_screen.dart';
 import 'theme/casino_theme.dart';
 
-void main() => runApp(const DanJaysBlackjackApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await LocalTablePreferences.load();
+  runApp(const DanJaysBlackjackApp());
+}
 
 /// The graphical shell is intentionally separate from the game engine.
 class DanJaysBlackjackApp extends StatelessWidget {
@@ -27,7 +32,6 @@ class BlackjackWelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // This checks the Dart dependency, not an active game session.
     const engineName = 'BlackjackSession';
     final Type engineType = BlackjackSession;
     final layout = TableLayout.of(context);
@@ -103,7 +107,7 @@ class BlackjackWelcomeScreen extends StatelessWidget {
                           color: const Color(0xFFF5EBD3),
                         ),
                       ),
-                      SizedBox(height: layout.controlSpacing),
+                      SizedBox(height: layout.controlSpacing * 1.5),
                       Text(
                         'Engine connected: $engineName ($engineType)',
                         textAlign: TextAlign.center,
