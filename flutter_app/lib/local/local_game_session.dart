@@ -16,6 +16,7 @@ class LocalGameSession {
   final LocalTableSettings settings;
   final Map<String, AiPlayerController> _bots = {};
   final Map<String, int> aiSeatPositions = {aiId: 3};
+  int _nextBotNumber = 2;
 
   factory LocalGameSession.create({LocalTableSettings? settings}) {
     final chosen = settings ?? LocalTablePreferences.current;
@@ -40,6 +41,36 @@ class LocalGameSession {
 
   List<String> get participants => [playerId, ..._bots.keys];
 
+  bool get canManageSeats => session.phase == SessionPhase.betting &&
+      session.currentRound == null && !session.pool.isBetting &&
+      session.submittedBets.isEmpty && session.submittedSideBets.isEmpty &&
+      session.readyPlayers.isEmpty;
+
+  /// Remove an AI only at a clean betting boundary. The AI receives its
+  /// ordinary pot share through the pool's existing color-up operation.
+  /// This cannot discard an unsettled hand or another player's wager.
+  void removeAi(String id) {
+    if (!_bots.containsKey(id)) {
+      throw ArgumentError.value(id, 'id', 'Not a seated AI');
+    }
+    if (!canManageSeats) {
+      throw StateError('Finish the current hand and clear bets before changing seats');
+    }
+    // Preflight the remaining reserve before mutating the betting window.
+    final memberCount = session.pool.members.length;
+    final potAfter = session.pool.potUnits -
+        session.pool.potUnits ~/ memberCount;
+    final reserveAfter = session.pool.minimumBetUnits * 2 * (memberCount - 1);
+    if (potAfter < reserveAfter) {
+      throw StateError('Replenish the shared pot before removing this AI');
+    }
+    session.cancelBetting();
+    session.pool.leave(id);
+    _bots.remove(id);
+    aiSeatPositions.remove(id);
+    session.openBetting(participants);
+  }
+
   /// Adds a real bot before any bets have been submitted. No financial or
   /// round state is discarded: a nonempty betting window is rejected.
   String addAiAtSeat(int position, {required int localSeatPosition}) {
@@ -47,9 +78,7 @@ class LocalGameSession {
         aiSeatPositions.containsValue(position)) {
       throw ArgumentError.value(position, 'position', 'Seat is not empty');
     }
-    if (session.phase != SessionPhase.betting ||
-        session.submittedBets.isNotEmpty || session.readyPlayers.isNotEmpty ||
-        session.submittedSideBets.isNotEmpty) {
+    if (!canManageSeats) {
       throw StateError('AI can only join before betting begins');
     }
     if (participants.length >= session.config.maxSeats) {
@@ -58,7 +87,7 @@ class LocalGameSession {
     if (participants.length >= 2 && session.config.decks < 2) {
       throw StateError('More than two players requires at least two decks');
     }
-    final id = 'bot${_bots.length + 1}';
+    final id = 'bot${_nextBotNumber++}';
     session.cancelBetting();
     session.pool.join(id, isHuman: false, balanceUnits: 4000);
     _bots[id] = AiPlayerController(session, id);
