@@ -11,11 +11,12 @@ void main() {
     expect(view.bettingPlayers, [LocalGameSession.playerId, LocalGameSession.aiId]);
     expect(view.viewerMainBetUnits, isNull);
     expect(game.session.submittedBets, isEmpty);
-    expect(view.potUnits, 20);
-    expect(view.viewerBalanceUnits, 3990);
+    expect(view.potUnits, 50);
+    expect(view.viewerBalanceUnits, 3975);
     expect(game.minimumBetUnits, 5);
+    expect(game.maximumBetUnits, 25);
     expect(game.smallestChipUnits, 1);
-    expect(game.affordableBetUnits, 3990);
+    expect(game.affordableBetUnits, 3975);
     expect(game.activeHumanHandId, isNull);
   });
 
@@ -23,9 +24,11 @@ void main() {
     final game = LocalGameSession.create();
     expect(() => game.betAndDeal(0), throwsArgumentError);
     expect(() => game.betAndDeal(3991), throwsArgumentError);
+    expect(() => game.betAndDeal(26), throwsArgumentError);
     expect(game.playerView.phase, SessionPhase.betting);
-    expect(game.playerView.potUnits, 20);
+    expect(game.playerView.potUnits, 50);
     expect(game.playerView.dealerCards, isEmpty);
+    expect(game.session.submittedBets, isEmpty);
   });
 
   test('human and AI wagers start a real backend round', () {
@@ -48,7 +51,7 @@ void main() {
     final game = LocalGameSession.create();
     game.cancelUnfundedBetting();
     expect(game.session.phase, SessionPhase.idle);
-    expect(game.session.pool.potUnits, 20);
-    expect(game.session.pool.members.first.balanceUnits, 3990);
+    expect(game.session.pool.potUnits, 50);
+    expect(game.session.pool.members.first.balanceUnits, 3975);
   });
 }

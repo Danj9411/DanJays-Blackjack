@@ -28,8 +28,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Local Blackjack Table'), findsOneWidget);
     expect(find.text('TABLE MIN \$1.25'), findsOneWidget);
-    expect(find.text('TABLE MAX NO LIMIT'), findsOneWidget);
-    expect(find.text('Your Bankroll: \$997.50'), findsOneWidget);
+    expect(find.text('TABLE MAX \$6.25'), findsOneWidget);
+    expect(find.text('Your Bankroll: \$993.75'), findsOneWidget);
     expect(find.textContaining('Shared Pot:'), findsNothing);
     expect(find.textContaining('Maximum affordable wager:'), findsNothing);
     expect(find.text('No cards dealt'), findsNWidgets(2));

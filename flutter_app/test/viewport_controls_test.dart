@@ -30,7 +30,7 @@ void main() {
     final game = LocalGameSession.create();
     await tester.pumpWidget(MaterialApp(home: LocalGameScreen(game: game)));
     final min = find.text('TABLE MIN \$1.25');
-    final max = find.text('TABLE MAX NO LIMIT');
+    final max = find.text('TABLE MAX \$6.25');
     final bankroll = find.byKey(const ValueKey('player-bankroll'));
     expect(min, findsOneWidget);
     expect(max, findsOneWidget);
