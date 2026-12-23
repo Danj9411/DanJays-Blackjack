@@ -1,6 +1,6 @@
+import 'package:danjays_blackjack_app/widgets/side_bet_result_label.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:danjays_blackjack_flutter/widgets/side_bet_result_label.dart';
 
 void main() {
   testWidgets('winning side wager shows stake, gross payout, and net', (tester) async {
