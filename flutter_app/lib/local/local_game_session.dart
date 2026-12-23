@@ -76,7 +76,6 @@ class LocalGameSession {
     _personalityBets[id] = AiPersonalityBets(personality);
     _bots[id] = AiPlayerController(session, id,
       policy: PersonalityAiDecisionPolicy(personality));
-    // A newly selected preset controls betting until explicitly overridden.
     _customBetting.remove(id);
     aiBettingProfiles[id] = const AiBettingProfile();
   }
@@ -161,14 +160,25 @@ class LocalGameSession {
     return round?.activeHand?.id;
   }
 
-  void betAndDeal(int units) {
+  /// Propose both human wagers before readiness. The session/ledger validates
+  /// them again and moves money only when the funded round begins.
+  void betAndDeal(int units, {int sideBetUnits = 0}) {
     if (session.phase != SessionPhase.betting) {
       throw StateError('Betting is not open');
     }
-    if (units % smallestChipUnits != 0 ||
+    if (units < minimumBetUnits || units % smallestChipUnits != 0 ||
         units > affordableBetUnits ||
         (maximumBetUnits != null && units > maximumBetUnits!)) {
-      throw ArgumentError.value(units, 'units', 'Invalid chip increment, maximum or unaffordable wager');
+      throw ArgumentError.value(units, 'units', 'Invalid main wager');
+    }
+    if (sideBetUnits < 0 ||
+        (sideBetUnits > 0 && (!settings.sideBetsEnabled ||
+            sideBetUnits < minimumBetUnits ||
+            sideBetUnits % smallestChipUnits != 0 ||
+            (maximumBetUnits != null && sideBetUnits > maximumBetUnits!))) ||
+        units + sideBetUnits > affordableBetUnits) {
+      throw ArgumentError.value(sideBetUnits, 'sideBetUnits',
+          'Invalid, disabled, or unaffordable side wager');
     }
     // Prepare all bot bets first so an unaffordable AI cannot cause a partial
     // submission of human or other bot wagers.
@@ -202,6 +212,7 @@ class LocalGameSession {
       plans[id] = (main, side);
     }
     session.submitBet(playerId, units);
+    if (sideBetUnits > 0) session.submitSideBet(playerId, sideBetUnits);
     for (final entry in plans.entries) {
       session.submitBet(entry.key, entry.value.$1);
       final side = entry.value.$2;

@@ -19,7 +19,10 @@ class LocalGameScreen extends StatefulWidget {
 
 class _LocalGameScreenState extends State<LocalGameScreen> {
   int _betUnits = 0;
+  int _sideBetUnits = 0;
+  bool _editingSideBet = false;
   int? _previousBetUnits;
+  int? _previousSideBetUnits;
   int _localSeatPosition = 4;
   String? _error;
 
@@ -165,23 +168,31 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
 
   void _setBet(int units) {
     setState(() {
-      _betUnits = units;
+      if (_editingSideBet && widget.game.settings.sideBetsEnabled) {
+        _sideBetUnits = units;
+      } else {
+        _betUnits = units;
+      }
       _error = null;
     });
   }
 
   void _addChip(int chipUnits) {
     final game = widget.game;
-    final next = ChipBetModel.addChip(_betUnits, chipUnits,
-        affordableUnits: game.affordableBetUnits,
+    final editingSide = game.settings.sideBetsEnabled && _editingSideBet;
+    final current = editingSide ? _sideBetUnits : _betUnits;
+    final other = editingSide ? _betUnits : _sideBetUnits;
+    final available = game.affordableBetUnits - other;
+    final next = ChipBetModel.addChip(current, chipUnits,
+        affordableUnits: available,
         maximumUnits: game.maximumBetUnits);
     if (next == null) {
-      final proposed = _betUnits + chipUnits;
+      final proposed = current + chipUnits;
       final maximum = game.maximumBetUnits;
       final message = maximum != null && proposed > maximum
-          ? 'Table maximum is ${BlackjackTableScreen.money(maximum)}.'
-          : proposed > game.affordableBetUnits
-              ? 'Not enough bankroll for that chip. Available: ${BlackjackTableScreen.money(game.affordableBetUnits)}.'
+          ? 'Table maximum is ${BlackjackTableScreen.money(maximum)} per wager.'
+          : proposed > available
+              ? 'Not enough bankroll for both wagers. Available: ${BlackjackTableScreen.money(game.affordableBetUnits)}.'
               : 'Unable to add that chip.';
       setState(() => _error = message);
       return;
@@ -193,15 +204,29 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     final previous = _previousBetUnits;
     if (previous == null) return;
     final game = widget.game;
-    if (previous > game.affordableBetUnits ||
-        (game.maximumBetUnits != null && previous > game.maximumBetUnits!)) {
-      final maximum = game.maximumBetUnits;
-      setState(() => _error = maximum != null && previous > maximum
-          ? 'Table maximum is ${BlackjackTableScreen.money(maximum)}.'
-          : 'Not enough bankroll to repeat that bet.');
+    final side = game.settings.sideBetsEnabled ? (_previousSideBetUnits ?? 0) : 0;
+    if (previous + side > game.affordableBetUnits ||
+        (game.maximumBetUnits != null &&
+            (previous > game.maximumBetUnits! || side > game.maximumBetUnits!))) {
+      setState(() => _error = 'Not enough bankroll or table limit to repeat wagers.');
       return;
     }
-    _setBet(previous);
+    setState(() {
+      _betUnits = previous;
+      _sideBetUnits = side;
+      _editingSideBet = false;
+      _error = null;
+    });
+  }
+
+  bool get _validSideBet {
+    final game = widget.game;
+    if (!game.settings.sideBetsEnabled) return _sideBetUnits == 0;
+    if (_sideBetUnits == 0) return true;
+    return _sideBetUnits >= game.minimumBetUnits &&
+        _sideBetUnits % game.smallestChipUnits == 0 &&
+        (game.maximumBetUnits == null ||
+            _sideBetUnits <= game.maximumBetUnits!);
   }
 
   void _placeBet() {
@@ -210,18 +235,25 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
       (_betUnits / 4).toStringAsFixed(2),
       minimumUnits: game.minimumBetUnits,
       maximumUnits: game.maximumBetUnits,
-      affordableUnits: game.affordableBetUnits,
+      affordableUnits: game.affordableBetUnits - _sideBetUnits,
       smallestChipUnits: game.smallestChipUnits,
     );
     if (!result.isValid) {
       setState(() => _error = result.message);
       return;
     }
+    if (!_validSideBet) {
+      setState(() => _error = 'Side bet must be zero or meet the table minimum, maximum and chip size.');
+      return;
+    }
     try {
-      game.betAndDeal(result.units!);
+      game.betAndDeal(result.units!, sideBetUnits: _sideBetUnits);
       setState(() {
         _previousBetUnits = result.units;
+        _previousSideBetUnits = _sideBetUnits;
         _betUnits = 0;
+        _sideBetUnits = 0;
+        _editingSideBet = false;
         _error = null;
       });
     } on StateError catch (error) {
@@ -249,14 +281,40 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
         onRepeat: _previousBetUnits == null ? null : _repeatBet,
         showManagement: false,
       );
-      betLabel = Text('Current Bet: ${BlackjackTableScreen.money(_betUnits)}',
-        key: const ValueKey('current-bet'),
-        style: TextStyle(color: gold, fontSize: 20, fontWeight: FontWeight.bold));
-      final validBet = BetInputValidator.validate(
+      if (game.settings.sideBetsEnabled) {
+        betLabel = Column(mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Wrap(spacing: 6, runSpacing: 2, children: [
+            ChoiceChip(
+              key: const ValueKey('bet-target-main'),
+              label: const Text('Main'),
+              selected: !_editingSideBet,
+              onSelected: (_) => setState(() => _editingSideBet = false),
+            ),
+            ChoiceChip(
+              key: const ValueKey('bet-target-side'),
+              label: const Text('Side'),
+              selected: _editingSideBet,
+              onSelected: (_) => setState(() => _editingSideBet = true),
+            ),
+          ]),
+          Text('Current Bet: ${BlackjackTableScreen.money(_betUnits)}',
+            key: const ValueKey('current-bet'),
+            style: TextStyle(color: gold, fontSize: 17, fontWeight: FontWeight.bold)),
+          Text('Side Bet: ${BlackjackTableScreen.money(_sideBetUnits)}',
+            key: const ValueKey('side-bet'),
+            style: TextStyle(color: gold, fontSize: 17, fontWeight: FontWeight.bold)),
+        ]);
+      } else {
+        betLabel = Text('Current Bet: ${BlackjackTableScreen.money(_betUnits)}',
+          key: const ValueKey('current-bet'),
+          style: TextStyle(color: gold, fontSize: 20, fontWeight: FontWeight.bold));
+      }
+      final validBet = _validSideBet && BetInputValidator.validate(
         (_betUnits / 4).toStringAsFixed(2),
         minimumUnits: game.minimumBetUnits,
         maximumUnits: game.maximumBetUnits,
-        affordableUnits: game.affordableBetUnits,
+        affordableUnits: game.affordableBetUnits - _sideBetUnits,
         smallestChipUnits: game.smallestChipUnits,
       ).isValid;
       rightControls.add(FilledButton(
