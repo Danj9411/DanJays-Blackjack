@@ -20,6 +20,27 @@ void main() {
     expect(game.activeHumanHandId, isNull);
   });
 
+  test('debug table cash includes seated balances and the shared pot', () {
+    final game = LocalGameSession.create();
+    final pool = game.session.pool;
+    final expected = pool.potUnits + pool.members.fold<int>(
+      0, (total, member) => total + member.balanceUnits);
+    expect(game.debugTableCashUnits, expected);
+    expect(game.debugTableCashUnits, 8000);
+
+    pool.addFunds(LocalGameSession.playerId, 4);
+    expect(game.debugTableCashUnits, expected + 4);
+  });
+
+  test('debug table cash uses the active ledger total during a round', () {
+    final game = LocalGameSession.create();
+    final before = game.debugTableCashUnits;
+    game.betAndDeal(5);
+    final wagers = game.session.currentRound!.wagers;
+    expect(game.debugTableCashUnits, wagers.totalUnits);
+    expect(wagers.totalUnits, before);
+  });
+
   test('invalid bet cannot deal cards or move money', () {
     final game = LocalGameSession.create();
     expect(() => game.betAndDeal(0), throwsArgumentError);

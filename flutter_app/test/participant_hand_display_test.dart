@@ -26,7 +26,8 @@ void main() {
     expect(find.text('20'), findsOneWidget);
     expect(find.textContaining('Total:'), findsNothing);
     expect(find.text('Bet: \$5.00'), findsOneWidget);
-    expect(find.text('Win! +\$5.00'), findsOneWidget);
+    expect(find.text('+\$5.00'), findsOneWidget);
+    expect(find.textContaining('Win!'), findsNothing);
   });
 
   testWidgets('participant 21 displays only the number', (tester) async {

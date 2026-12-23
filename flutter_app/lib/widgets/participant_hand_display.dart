@@ -38,7 +38,7 @@ class ParticipantHandDisplay extends StatelessWidget {
           style: TextStyle(color: gold, fontSize: 12)),
       if (!compactMulti) ...[
         if (hand.settledOutcome != null && hand.netResultUnits != null)
-          HandResultLabel(outcome: hand.settledOutcome!, netUnits: hand.netResultUnits!)
+          HandResultLabel(netUnits: hand.netResultUnits!)
         else if (hand.surrendered)
           const Text('Surrendered')
         else if (hand.doubled)

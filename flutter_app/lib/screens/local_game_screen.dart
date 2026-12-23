@@ -10,6 +10,8 @@ import '../widgets/chip_bet_selector.dart';
 import '../widgets/table_control_dock.dart';
 import 'blackjack_table_screen.dart';
 
+const bool _showTemporaryFinancialDiagnostics = true;
+
 class LocalGameScreen extends StatefulWidget {
   const LocalGameScreen({super.key, required this.game});
   final LocalGameSession game;
@@ -405,6 +407,8 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
         viewerId: LocalGameSession.playerId,
         minimumBetUnits: game.minimumBetUnits,
         maximumBetUnits: game.maximumBetUnits,
+        debugTableCashUnits: _showTemporaryFinancialDiagnostics
+            ? game.debugTableCashUnits : null,
         activeHandId: game.activeHumanHandId,
         localSeatPosition: _localSeatPosition,
         participantPositions: game.aiSeatPositions,

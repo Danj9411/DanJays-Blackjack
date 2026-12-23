@@ -46,6 +46,7 @@ void main() {
     }
     expect(find.textContaining('Total:'), findsNothing);
     expect(find.text('\$0.00'), findsOneWidget);
+    expect(find.textContaining('Net:'), findsNothing);
     expect(find.byKey(const ValueKey('participant-combined-net-ai')), findsOneWidget);
     expect(find.byKey(const ValueKey('settled-hand-result')), findsNothing);
     expect(tester.takeException(), isNull);

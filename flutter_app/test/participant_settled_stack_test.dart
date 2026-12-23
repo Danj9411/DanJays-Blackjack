@@ -21,7 +21,7 @@ void main() {
     final row = tester.widget<BlackjackCardRow>(
       find.byKey(const ValueKey('participant-cards-ai-h1')));
     expect(row.collapsed, isTrue);
-    expect(find.text('Loss -\$1.25'), findsOneWidget);
+    expect(find.text('-\$1.25'), findsOneWidget);
   });
 
   testWidgets('unsettled participant hand remains fanned', (tester) async {

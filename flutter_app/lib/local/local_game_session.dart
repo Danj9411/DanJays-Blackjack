@@ -150,6 +150,18 @@ class LocalGameSession {
   }
 
   TableView get playerView => TableProjection.forPlayer(session, playerId);
+  /// Debug-only quarter-unit total for this table. Between rounds this is the
+  /// shared pot plus seated member balances; during a round it is
+  /// [WagerLedger.totalUnits] (ledger balances + pot + escrow). Wallet balances
+  /// outside the table are intentionally excluded.
+  int get debugTableCashUnits {
+    final funded = session.currentRound;
+    if (funded != null) return funded.wagers.totalUnits;
+    final pool = session.pool;
+    return pool.members.fold<int>(pool.potUnits,
+        (total, member) => total + member.balanceUnits);
+  }
+
   bool get canLeave => session.currentRound == null;
   int get minimumBetUnits => session.pool.minimumBetUnits;
   int get smallestChipUnits => settings.smallestChipUnits;

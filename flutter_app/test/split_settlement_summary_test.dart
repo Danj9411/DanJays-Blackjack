@@ -32,9 +32,12 @@ void main() {
       find.byKey(const ValueKey('cards-hand-a'))).collapsed, isTrue);
     expect(tester.widget<BlackjackCardRow>(
       find.byKey(const ValueKey('cards-hand-b'))).collapsed, isTrue);
-    expect(find.text('WIN!'), findsOneWidget);
-    expect(find.text('LOSS'), findsOneWidget);
-    expect(find.text('Net: \$0.00'), findsOneWidget);
+    expect(find.text('+\$1.25'), findsOneWidget);
+    expect(find.text('-\$1.25'), findsOneWidget);
+    expect(find.text('\$0.00'), findsOneWidget);
+    expect(find.textContaining('Net:'), findsNothing);
+    expect(find.text('WIN!'), findsNothing);
+    expect(find.text('LOSS'), findsNothing);
     expect(find.byKey(const ValueKey('combined-split-net')), findsOneWidget);
     expect(find.byKey(const ValueKey('settled-hand-result')), findsNothing);
     final handWrap = tester.widget<Wrap>(find.ancestor(

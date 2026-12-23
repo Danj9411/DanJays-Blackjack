@@ -13,7 +13,12 @@ void main() {
       viewerId: LocalGameSession.playerId,
       minimumBetUnits: game.minimumBetUnits,
     )));
-    expect(find.textContaining('Total:'), findsWidgets);
+    final playerHand = view.seats
+        .singleWhere((seat) => seat.playerId == LocalGameSession.playerId)
+        .hands
+        .first;
+    expect(find.text('${playerHand.total}'), findsOneWidget);
+    expect(find.textContaining('Total:'), findsNothing);
     if (view.dealerFinalTotal == null) {
       expect(find.byKey(const ValueKey('dealer-final-total')), findsNothing);
     }

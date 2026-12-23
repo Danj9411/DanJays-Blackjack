@@ -6,7 +6,6 @@ import '../widgets/blackjack_card_row.dart';
 import '../widgets/casino_seating.dart';
 import '../widgets/dealer_felt_area.dart';
 import '../widgets/hand_result_label.dart';
-import '../widgets/hand_total_label.dart';
 import '../widgets/participant_hand_display.dart';
 import '../widgets/side_bet_result_label.dart';
 import '../widgets/table_corner_stage.dart';
@@ -14,6 +13,7 @@ import '../widgets/table_corner_stage.dart';
 class BlackjackTableScreen extends StatelessWidget {
   const BlackjackTableScreen({super.key, this.view, this.viewerId, this.controls,
     this.activeHandId, this.minimumBetUnits, this.maximumBetUnits,
+    this.debugTableCashUnits,
     this.localSeatPosition = 4, this.onEmptySeatTap, this.onOccupiedSeatTap,
     this.participantPositions = const {}, this.participantNames = const {}})
       : assert(view == null || viewerId != null),
@@ -24,19 +24,14 @@ class BlackjackTableScreen extends StatelessWidget {
   final String? activeHandId;
   final int? minimumBetUnits;
   final int? maximumBetUnits;
+  /// Local-host-only diagnostic; intentionally absent from [TableView].
+  final int? debugTableCashUnits;
   final int localSeatPosition;
   final ValueChanged<int>? onEmptySeatTap;
   final ValueChanged<int>? onOccupiedSeatTap;
   final Map<String, int> participantPositions;
   final Map<String, String> participantNames;
   static String money(int units) => '\$${(units / 4).toStringAsFixed(2)}';
-
-  static String compactOutcome(WagerOutcome outcome) => switch (outcome) {
-    WagerOutcome.blackjack || WagerOutcome.win || WagerOutcome.evenMoney => 'WIN!',
-    WagerOutcome.loss || WagerOutcome.surrender => 'LOSS',
-    WagerOutcome.push => 'PUSH',
-    _ => 'RESULT',
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +92,7 @@ class BlackjackTableScreen extends StatelessWidget {
               Column(key: ValueKey('hand-${hands[i].handId}'),
                 mainAxisSize: MainAxisSize.min, children: [
                   if (hands[i].total != null)
-                    Text(handTotalLabel(hands[i]),
+                    Text('${hands[i].total}',
                       key: ValueKey('hand-total-${hands[i].handId}'),
                       style: TextStyle(color: gold)),
                   const SizedBox(height: 2),
@@ -118,15 +113,14 @@ class BlackjackTableScreen extends StatelessWidget {
                       style: TextStyle(color: gold)),
                   if (hands[i].settledOutcome != null && hands[i].netResultUnits != null)
                     if (splitSummary)
-                      Text(compactOutcome(hands[i].settledOutcome!),
+                      Text(HandResultLabel.amountText(hands[i].netResultUnits!),
                         key: ValueKey('compact-result-${hands[i].handId}'),
                         style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12,
                           color: hands[i].netResultUnits! > 0 ? const Color(0xFF8FE1A3)
                               : hands[i].netResultUnits! < 0 ? const Color(0xFFFFB4AB)
                               : gold))
                     else
-                      HandResultLabel(outcome: hands[i].settledOutcome!,
-                        netUnits: hands[i].netResultUnits!)
+                      HandResultLabel(netUnits: hands[i].netResultUnits!)
                   else if (hands[i].surrendered)
                     const Text('Surrendered')
                   else if (hands[i].doubled)
@@ -136,7 +130,7 @@ class BlackjackTableScreen extends StatelessWidget {
           ),
           if (splitSummary && allHandsSettled) ...[
             const SizedBox(height: 4),
-            Text('Net: ${combinedNet > 0 ? '+' : combinedNet < 0 ? '-' : ''}${money(combinedNet.abs())}',
+            Text(HandResultLabel.amountText(combinedNet),
               key: const ValueKey('combined-split-net'),
               textAlign: TextAlign.center,
               style: TextStyle(fontWeight: FontWeight.bold,
@@ -195,7 +189,7 @@ class BlackjackTableScreen extends StatelessWidget {
                       hand: participantHands.single, collapsed: collapseAllHands),
                   if (settledMulti) ...[
                     const SizedBox(height: 4),
-                    Text('${net > 0 ? '+' : net < 0 ? '-' : ''}${money(net.abs())}',
+                    Text(HandResultLabel.amountText(net),
                       key: ValueKey('participant-combined-net-${otherIds[i]}'),
                       textAlign: TextAlign.center,
                       style: TextStyle(fontWeight: FontWeight.bold,
@@ -228,6 +222,11 @@ class BlackjackTableScreen extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 1600),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (minimumBetUnits != null) ...[
+              if (snapshot != null && debugTableCashUnits != null) ...[
+                _FinancialDebugRow(potUnits: snapshot.potUnits,
+                  tableCashUnits: debugTableCashUnits!, compact: compact),
+                const SizedBox(height: 6),
+              ],
               Center(child: Wrap(key: const ValueKey('table-limits'),
                 alignment: WrapAlignment.center,
                 spacing: 18, runSpacing: 6, children: [
@@ -254,6 +253,55 @@ class BlackjackTableScreen extends StatelessWidget {
           ]),
         )),
       )),
+    );
+  }
+}
+
+class _FinancialDebugRow extends StatelessWidget {
+  const _FinancialDebugRow({
+    required this.potUnits,
+    required this.tableCashUnits,
+    required this.compact,
+  });
+
+  final int potUnits;
+  final int tableCashUnits;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(
+      color: CasinoPalette.classicGreen.accent,
+      fontSize: 20,
+      fontWeight: FontWeight.bold,
+    );
+    final pot = Text('POT: ${BlackjackTableScreen.money(potUnits)}',
+      key: const ValueKey('debug-pot-balance'), style: style, maxLines: 1);
+    final tableCash = Text(
+      'TABLE CASH: ${BlackjackTableScreen.money(tableCashUnits)}',
+      key: const ValueKey('debug-table-cash'), style: style, maxLines: 1);
+
+    return LayoutBuilder(
+      key: const ValueKey('financial-debug-row'),
+      builder: (context, constraints) {
+        if (compact || constraints.maxWidth < 640) {
+          return Column(mainAxisSize: MainAxisSize.min, children: [
+            Center(child: FittedBox(
+              fit: BoxFit.scaleDown, child: pot)),
+            Align(alignment: Alignment.centerRight, child: FittedBox(
+              fit: BoxFit.scaleDown, alignment: Alignment.centerRight,
+              child: tableCash)),
+          ]);
+        }
+        return SizedBox(height: 28, child: Row(children: [
+          const Expanded(child: SizedBox.shrink()),
+          Expanded(child: Center(child: FittedBox(
+            fit: BoxFit.scaleDown, child: pot))),
+          Expanded(child: Align(alignment: Alignment.centerRight,
+            child: FittedBox(fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight, child: tableCash))),
+        ]));
+      },
     );
   }
 }

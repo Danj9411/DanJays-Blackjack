@@ -2,9 +2,25 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
+import 'package:danjays_blackjack_core/src/lan_table_snapshot.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('network snapshots omit the local table-cash diagnostic', () {
+    const view = TableView(
+      phase: SessionPhase.betting, roundNumber: 1, potUnits: 50,
+      reserveUnits: 20, viewerBalanceUnits: 100,
+      viewerMainBetUnits: null, viewerSideBetUnits: null,
+      viewerReady: false, bettingPlayers: [], readyPlayers: [],
+      seats: [], dealerCards: [], hiddenDealerCardCount: 0,
+      activePlayerId: null, availableActions: {},
+      sideBetSettlementPending: false, contributionPerMemberUnits: 0,
+    );
+    final snapshot = LanTableSnapshot.encode(view);
+    expect(snapshot.containsKey('tableCashUnits'), isFalse);
+    expect(snapshot.containsKey('tableCash'), isFalse);
+  });
+
   test('table requires joining and uses the socket-bound player identity', () async {
     final invites = LanInvites();
     final aliceToken = invites.issue('alice');
