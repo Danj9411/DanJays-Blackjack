@@ -158,17 +158,42 @@ class BlackjackTableScreen extends StatelessWidget {
                 ...seat.hands,
             ];
             final sideResult = snapshot?.settledSideBets[otherIds[i]];
+            final multi = participantHands.length > 1;
+            final settledMulti = multi && snapshot?.phase == SessionPhase.roundSettled &&
+                participantHands.every((hand) => hand.settledOutcome != null && hand.netResultUnits != null);
+            final net = participantHands.fold<int>(0,
+                (sum, hand) => sum + (hand.netResultUnits ?? 0));
+            final tallest = participantHands.fold<int>(0, (height, hand) {
+              final proposed = 114 + (hand.cards.isEmpty ? 0 : hand.cards.length - 1) * 19;
+              return proposed > height ? proposed : height;
+            });
             return participantHands.isEmpty
               ? const Text('Waiting to deal', textAlign: TextAlign.center)
               : Column(mainAxisSize: MainAxisSize.min, children: [
-                  Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6,
-                    children: [for (var handIndex = 0;
-                        handIndex < participantHands.length; handIndex++)
-                      ParticipantHandDisplay(
-                        hand: participantHands[handIndex],
-                        handNumber: participantHands.length > 1 ? handIndex + 1 : null,
-                      )]),
-                  if (sideResult != null)
+                  if (multi)
+                    SizedBox(
+                      key: ValueKey('participant-stack-fan-${otherIds[i]}'),
+                      width: 64.0 + (participantHands.length - 1) * 32.0,
+                      height: tallest.toDouble(),
+                      child: Stack(clipBehavior: Clip.none, children: [
+                        for (var handIndex = 0; handIndex < participantHands.length; handIndex++)
+                          Positioned(left: handIndex * 32.0, top: 0,
+                            child: ParticipantHandDisplay(
+                              hand: participantHands[handIndex], compactMulti: true)),
+                      ]),
+                    )
+                  else
+                    ParticipantHandDisplay(hand: participantHands.single),
+                  if (settledMulti) ...[
+                    const SizedBox(height: 4),
+                    Text('Net: ${net > 0 ? '+' : net < 0 ? '-' : ''}${money(net.abs())}',
+                      key: ValueKey('participant-combined-net-${otherIds[i]}'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontWeight: FontWeight.bold,
+                        color: net > 0 ? const Color(0xFF8FE1A3)
+                            : net < 0 ? const Color(0xFFFFB4AB) : gold)),
+                  ],
+                  if (sideResult != null && !settledMulti)
                     SideBetResultLabel(key: ValueKey('side-result-${otherIds[i]}'),
                       stakeUnits: sideResult.stakeUnits, won: sideResult.won),
                 ]);
