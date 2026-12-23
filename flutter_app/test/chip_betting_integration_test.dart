@@ -20,6 +20,27 @@ void main() {
     expect(find.text('Current Bet: \$0.00'), findsOneWidget);
   });
 
+  testWidgets('Place Bet stays disabled until minimum and disables on clear', (tester) async {
+    final game = LocalGameSession.create();
+    await tester.pumpWidget(MaterialApp(home: LocalGameScreen(game: game)));
+    FilledButton deal() => tester.widget<FilledButton>(
+      find.byKey(const ValueKey('place-bet-and-deal')));
+    expect(deal().onPressed, isNull);
+    await tester.ensureVisible(find.byKey(const ValueKey('chip-1')));
+    await tester.tap(find.byKey(const ValueKey('chip-1')));
+    await tester.pump();
+    expect(deal().onPressed, isNull);
+    await tester.ensureVisible(find.byKey(const ValueKey('chip-4')));
+    await tester.tap(find.byKey(const ValueKey('chip-4')));
+    await tester.pump();
+    expect(deal().onPressed, isNotNull);
+    await tester.ensureVisible(find.text('Clear Bet'));
+    await tester.tap(find.text('Clear Bet'));
+    await tester.pump();
+    expect(deal().onPressed, isNull);
+    expect(game.playerView.phase, SessionPhase.betting);
+  });
+
   testWidgets('deal uses selected chips and gold casino button', (tester) async {
     final game = LocalGameSession.create();
     await tester.pumpWidget(MaterialApp(home: LocalGameScreen(game: game)));
