@@ -36,6 +36,10 @@ class DealerFeltArea extends StatelessWidget {
                   child: const BlackjackCardWidget.back(compact: true)),
             ]),
           );
+    final dealerNatural = finalTotal == 21 && cards.length == 2 && hiddenCount == 0;
+    final totalLabel = dealerNatural
+        ? 'Dealer Blackjack!'
+        : 'Dealer total: $finalTotal${finalTotal == 21 ? '' : (finalSoft ? ' (soft)' : '')}';
     return SizedBox(
       key: const ValueKey('dealer-felt-area'),
       height: fixedHeight,
@@ -51,7 +55,7 @@ class DealerFeltArea extends StatelessWidget {
         SizedBox(height: 20,
           child: Center(child: finalTotal == null
             ? const SizedBox.shrink()
-            : Text('Dealer total: $finalTotal${finalSoft ? ' (soft)' : ''}',
+            : Text(totalLabel,
                 key: const ValueKey('dealer-final-total'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: gold, fontWeight: FontWeight.bold)))),
