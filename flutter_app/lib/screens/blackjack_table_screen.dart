@@ -63,6 +63,12 @@ class BlackjackTableScreen extends StatelessWidget {
     }
 
     final ownSideResult = viewerId == null ? null : snapshot?.settledSideBets[viewerId];
+    // A first Hit/Double adds a card, Stand/Surrender finishes the hand, and
+    // Split creates multiple hands. In each case the early side-bet notice
+    // has served its purpose. Other players' notices are unaffected.
+    final showLocalSideResult = ownSideResult != null && hands.length == 1 &&
+        hands.first.cards.length == 2 && !hands.first.finished &&
+        !hands.first.surrendered && !hands.first.doubled;
     final localSeat = CasinoSeat(label: 'Player', kind: 'You',
       width: hands.length > 1 ? (compact ? 320 : 480) : (compact ? 220 : 270),
       active: activeHandId != null,
@@ -109,7 +115,7 @@ class BlackjackTableScreen extends StatelessWidget {
                 ]),
             ],
           ),
-          if (ownSideResult != null)
+          if (showLocalSideResult)
             SideBetResultLabel(key: const ValueKey('local-side-result'),
               stakeUnits: ownSideResult.stakeUnits, won: ownSideResult.won),
         ],
