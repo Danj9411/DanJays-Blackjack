@@ -29,8 +29,11 @@ void main() {
       view: view, viewerId: 'remote', minimumBetUnits: 5,
       maximumBetUnits: 20,
     )));
+    final appBar = find.byType(AppBar);
+    expect(find.descendant(of: appBar,
+      matching: find.byKey(const ValueKey('player-bankroll'))), findsOneWidget);
+    expect(find.byKey(const ValueKey('debug-table-cash')), findsNothing);
+    expect(find.byKey(const ValueKey('debug-pot-balance')), findsNothing);
     expect(find.byKey(const ValueKey('financial-debug-row')), findsNothing);
-    expect(find.textContaining('TABLE CASH:'), findsNothing);
-    expect(find.textContaining('POT:'), findsNothing);
   });
 }

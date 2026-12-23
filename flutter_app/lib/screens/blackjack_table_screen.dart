@@ -39,6 +39,18 @@ class BlackjackTableScreen extends StatelessWidget {
     final gold = CasinoPalette.classicGreen.accent;
     final snapshot = view;
     final compact = layout.isCompact;
+    final diagnosticStyle = TextStyle(
+      color: gold, fontSize: 20, fontWeight: FontWeight.bold);
+    final showDiagnostics = snapshot != null && debugTableCashUnits != null;
+    Widget headerItem(String text, {
+      Key? key,
+      required int flex,
+      required Alignment alignment,
+      TextStyle? style,
+    }) => Expanded(flex: flex, child: Align(
+      alignment: alignment,
+      child: FittedBox(fit: BoxFit.scaleDown, alignment: alignment,
+        child: Text(text, key: key, style: style, maxLines: 1, softWrap: false))));
     final ownSeats = snapshot?.seats.where((s) => s.playerId == viewerId).toList() ?? <SeatView>[];
     final hands = [for (final seat in ownSeats) ...seat.hands];
     final publicHands = [
@@ -206,15 +218,33 @@ class BlackjackTableScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: CasinoPalette.classicGreen.tableBackground,
-      appBar: AppBar(title: const Text('Local Blackjack Table'),
+      appBar: AppBar(
+        title: Row(children: [
+          headerItem('Local Blackjack Table', flex: showDiagnostics ? 3 : 5,
+            alignment: Alignment.centerLeft),
+          if (showDiagnostics) ...[
+            headerItem('POT: ${money(snapshot.potUnits)}',
+              key: const ValueKey('debug-pot-balance'),
+              flex: 2, alignment: Alignment.center, style: diagnosticStyle),
+            Expanded(flex: 3, child: Row(children: [
+              headerItem('TABLE CASH: ${money(debugTableCashUnits!)}',
+                key: const ValueKey('debug-table-cash'),
+                flex: 1, alignment: Alignment.center, style: diagnosticStyle),
+              headerItem('Your Bankroll: ${money(snapshot.viewerBalanceUnits)}',
+                key: const ValueKey('player-bankroll'),
+                flex: 1, alignment: Alignment.centerRight,
+                style: diagnosticStyle),
+            ])),
+          ] else
+            headerItem(snapshot == null
+                ? 'Your Bankroll: Not started'
+                : 'Your Bankroll: ${money(snapshot.viewerBalanceUnits)}',
+              key: const ValueKey('player-bankroll'),
+              flex: 3, alignment: Alignment.centerRight,
+              style: diagnosticStyle),
+        ]),
         backgroundColor: CasinoPalette.classicGreen.tableBackground,
-        actions: [Padding(padding: const EdgeInsets.only(right: 16),
-          child: Center(child: Text(snapshot == null
-              ? 'Your Bankroll: Not started'
-              : 'Your Bankroll: ${money(snapshot.viewerBalanceUnits)}',
-            key: const ValueKey('player-bankroll'),
-            style: TextStyle(color: gold, fontSize: 20,
-              fontWeight: FontWeight.bold))))]),
+      ),
       body: SafeArea(child: SingleChildScrollView(
         key: const ValueKey('table-scroll-region'),
         padding: EdgeInsets.all(layout.contentPadding),
@@ -222,11 +252,6 @@ class BlackjackTableScreen extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 1600),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (minimumBetUnits != null) ...[
-              if (snapshot != null && debugTableCashUnits != null) ...[
-                _FinancialDebugRow(potUnits: snapshot.potUnits,
-                  tableCashUnits: debugTableCashUnits!, compact: compact),
-                const SizedBox(height: 6),
-              ],
               Center(child: Wrap(key: const ValueKey('table-limits'),
                 alignment: WrapAlignment.center,
                 spacing: 18, runSpacing: 6, children: [
@@ -253,55 +278,6 @@ class BlackjackTableScreen extends StatelessWidget {
           ]),
         )),
       )),
-    );
-  }
-}
-
-class _FinancialDebugRow extends StatelessWidget {
-  const _FinancialDebugRow({
-    required this.potUnits,
-    required this.tableCashUnits,
-    required this.compact,
-  });
-
-  final int potUnits;
-  final int tableCashUnits;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = TextStyle(
-      color: CasinoPalette.classicGreen.accent,
-      fontSize: 20,
-      fontWeight: FontWeight.bold,
-    );
-    final pot = Text('POT: ${BlackjackTableScreen.money(potUnits)}',
-      key: const ValueKey('debug-pot-balance'), style: style, maxLines: 1);
-    final tableCash = Text(
-      'TABLE CASH: ${BlackjackTableScreen.money(tableCashUnits)}',
-      key: const ValueKey('debug-table-cash'), style: style, maxLines: 1);
-
-    return LayoutBuilder(
-      key: const ValueKey('financial-debug-row'),
-      builder: (context, constraints) {
-        if (compact || constraints.maxWidth < 640) {
-          return Column(mainAxisSize: MainAxisSize.min, children: [
-            Center(child: FittedBox(
-              fit: BoxFit.scaleDown, child: pot)),
-            Align(alignment: Alignment.centerRight, child: FittedBox(
-              fit: BoxFit.scaleDown, alignment: Alignment.centerRight,
-              child: tableCash)),
-          ]);
-        }
-        return SizedBox(height: 28, child: Row(children: [
-          const Expanded(child: SizedBox.shrink()),
-          Expanded(child: Center(child: FittedBox(
-            fit: BoxFit.scaleDown, child: pot))),
-          Expanded(child: Align(alignment: Alignment.centerRight,
-            child: FittedBox(fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight, child: tableCash))),
-        ]));
-      },
     );
   }
 }
