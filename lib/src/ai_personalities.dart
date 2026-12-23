@@ -54,7 +54,9 @@ class AiPersonalityBets {
 
   int? sideWager(int minimum, int? maximum, int bankrollRemaining) {
     if (minimum <= 0 || bankrollRemaining < minimum ||
-        (maximum != null && maximum < minimum)) return null;
+        (maximum != null && maximum < minimum)) {
+      return null;
+    }
     final cap = min(bankrollRemaining, maximum ?? bankrollRemaining);
     final probability = switch (personality) {
       AiPersonality.conservative || AiPersonality.basicHero => 0.0,
@@ -63,7 +65,9 @@ class AiPersonalityBets {
         bankrollRemaining > 400 ? 0.7 : 0.2,
       AiPersonality.chaos => 0.5,
     };
-    if (random.nextDouble() >= probability) return null;
+    if (random.nextDouble() >= probability) {
+      return null;
+    }
     return switch (personality) {
       AiPersonality.aggressive => cap,
       AiPersonality.chaos => _randomBetween(minimum, cap),
@@ -81,7 +85,9 @@ class PersonalityAiDecisionPolicy extends AiDecisionPolicy {
   @override
   PlayerAction choose(PlayerHand hand, PlayingCard dealerUpcard,
       Set<PlayerAction> allowed) {
-    if (allowed.isEmpty) throw StateError('No legal actions for AI');
+    if (allowed.isEmpty) {
+      throw StateError('No legal actions for AI');
+    }
     final total = hand.value.total;
     if (total >= 21 && allowed.contains(PlayerAction.stand)) {
       return PlayerAction.stand;
@@ -98,7 +104,9 @@ class PersonalityAiDecisionPolicy extends AiDecisionPolicy {
       _ => 17,
     };
     final preferred = total >= standAt ? PlayerAction.stand : PlayerAction.hit;
-    if (allowed.contains(preferred)) return preferred;
+    if (allowed.contains(preferred)) {
+      return preferred;
+    }
     return super.choose(hand, dealerUpcard, allowed);
   }
 }
