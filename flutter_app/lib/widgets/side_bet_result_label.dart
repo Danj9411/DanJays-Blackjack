@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/casino_theme.dart';
 
-/// Read-only presentation of an already settled side wager.
-/// Payout includes the returned stake; net excludes it.
+/// Compact, single-line result for a side wager that has already settled.
+/// Display the net change, not the gross payout, to preserve card space.
 class SideBetResultLabel extends StatelessWidget {
   const SideBetResultLabel({
     super.key,
@@ -18,24 +18,20 @@ class SideBetResultLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = CasinoPalette.classicGreen.accent;
-    final payoutUnits = won ? stakeUnits * 10 : 0;
-    final netUnits = payoutUnits - stakeUnits;
-    return Semantics(
-      label: won
-          ? 'Side bet won. Stake ${money(stakeUnits)}. Payout ${money(payoutUnits)}. Net gain ${money(netUnits)}.'
-          : 'Side bet lost. Stake ${money(stakeUnits)}. Net loss ${money(stakeUnits)}.',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(won ? 'SIDE BET WON' : 'SIDE BET LOST',
-              style: TextStyle(color: accent, fontWeight: FontWeight.bold)),
-          Text('Stake ${money(stakeUnits)}', style: TextStyle(color: accent)),
-          Text(won
-              ? 'Payout ${money(payoutUnits)} (net +${money(netUnits)})'
-              : 'Net -${money(stakeUnits)}',
-              style: TextStyle(color: accent)),
-        ],
+    final netUnits = won ? stakeUnits * 9 : -stakeUnits;
+    final label = won
+        ? 'Side Bet Won +${money(netUnits)}'
+        : 'Side Bet Lost -${money(-netUnits)}';
+    return Text(
+      label,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        color: CasinoPalette.classicGreen.accent,
+        fontSize: 12,
+        fontWeight: FontWeight.bold,
       ),
     );
   }

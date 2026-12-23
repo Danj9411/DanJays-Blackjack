@@ -3,21 +3,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('winning side wager shows stake, gross payout, and net', (tester) async {
+  testWidgets('winning side wager displays one line with net gain', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(
       body: SideBetResultLabel(stakeUnits: 5, won: true),
     )));
-    expect(find.text('SIDE BET WON'), findsOneWidget);
-    expect(find.text('Stake \$1.25'), findsOneWidget);
-    expect(find.text('Payout \$12.50 (net +\$11.25)'), findsOneWidget);
+    expect(find.text('Side Bet Won +\$11.25'), findsOneWidget);
+    final label = tester.widget<Text>(find.text('Side Bet Won +\$11.25'));
+    expect(label.maxLines, 1);
+    expect(label.softWrap, false);
+    expect(find.textContaining('Payout'), findsNothing);
   });
 
-  testWidgets('losing side wager shows its net loss', (tester) async {
+  testWidgets('losing side wager displays one line with net loss', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(
       body: SideBetResultLabel(stakeUnits: 5, won: false),
     )));
-    expect(find.text('SIDE BET LOST'), findsOneWidget);
-    expect(find.text('Stake \$1.25'), findsOneWidget);
-    expect(find.text('Net -\$1.25'), findsOneWidget);
+    expect(find.text('Side Bet Lost -\$1.25'), findsOneWidget);
+    final label = tester.widget<Text>(find.text('Side Bet Lost -\$1.25'));
+    expect(label.maxLines, 1);
+    expect(label.softWrap, false);
   });
 }
