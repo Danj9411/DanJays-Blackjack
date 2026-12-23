@@ -64,8 +64,7 @@ class TableView {
   final Set<PlayerAction> availableActions;
   final bool sideBetSettlementPending;
   final int contributionPerMemberUnits;
-  /// Side-bet results become visible after their own settlement, independently
-  /// of the main hand and without revealing the dealer's hole card.
+  /// Visible after side-bet settlement, until main-hand results replace it.
   final Map<String, SideBetResultView> settledSideBets;
 
   const TableView({
@@ -123,10 +122,10 @@ class TableProjection {
     // Main-hand outcomes still wait for final settlement and dealer reveal.
     final canShowResults = funded?.isSettled == true &&
         session.phase == SessionPhase.roundSettled && hiddenCount == 0;
-    // Side bets use only the initial face-up cards and settle at the deal.
-    // If their own funding is pending, do not announce a payout yet.
+    // Side bets settle after the opening deal. Their compact notification
+    // disappears once the main-hand outcome takes over the same seat space.
     final canShowSideResults = funded?.areSideBetsSettled == true &&
-        funded?.isSideBetSettlementPending == false;
+        funded?.isSideBetSettlementPending == false && !canShowResults;
     final outcomes = canShowResults ? round!.outcomes() : null;
     final finalDealerValue = canShowResults ? evaluateHand(round!.dealerCards) : null;
     return TableView(
