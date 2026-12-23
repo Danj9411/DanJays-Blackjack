@@ -181,7 +181,11 @@ class BlackjackRound {
       case PlayerAction.hit:
         final card = shoe.draw();
         hand.cards.add(card); _visible.add(card);
-        if (hand.value.total >= 21) hand.finished = true;
+        // Split 21s remain optional decisions. A bust always finishes.
+        if (hand.value.total > 21 ||
+            (hand.value.total == 21 && !hand.isSplitHand)) {
+          hand.finished = true;
+        }
       case PlayerAction.stand:
         hand.finished = true;
       case PlayerAction.doubleDown:
@@ -222,8 +226,10 @@ class BlackjackRound {
   void _advancePastCompletedHands() {
     while (currentSeatIndex < seats.length) {
       final hand = seats[currentSeatIndex].hands[currentHandIndex];
-      // Natural 21 stays active until its owner chooses an action.
-      if (hand.value.total >= 21 && !hand.isNatural) hand.finished = true;
+      if (hand.value.total > 21 ||
+          (hand.value.total == 21 && !hand.isNatural && !hand.isSplitHand)) {
+        hand.finished = true;
+      }
       if (!hand.finished) return;
       currentHandIndex++;
       if (currentHandIndex >= seats[currentSeatIndex].hands.length) {
