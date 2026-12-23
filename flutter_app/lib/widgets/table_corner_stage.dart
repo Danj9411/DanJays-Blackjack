@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'casino_seating.dart';
 
-/// The table's lower side pockets hold controls, alongside the lowest seats.
-/// They are anchored to the crescent geometry, not the bottom of the stage.
+/// The table's lower side pockets hold controls alongside the lowest seats.
+/// Seats and controls share one phase-independent vertical offset.
 class TableCornerStage extends StatelessWidget {
   const TableCornerStage({super.key, required this.seating, this.controls});
   final CrescentSeating seating;
   final Widget? controls;
+
+  static const double recoveredTopSpace = 40;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, limits) {
@@ -22,18 +24,19 @@ class TableCornerStage extends StatelessWidget {
     }
     final scale = (width / 900).clamp(1.0, 1.6);
     final stageWidth = 900.0 * scale;
-    final stageHeight = 500.0 * scale;
+    final originalHeight = 500.0 * scale;
+    final lift = recoveredTopSpace * scale;
     const controlHeight = 240.0;
-    // The lowest player seat ends at approximately y=362 in the 500px
-    // reference crescent. Align the control bottoms near that level instead
-    // of y=500, which leaves a large empty footer-like gap.
     const bottomInset = 130.0;
     return SizedBox(
       key: const ValueKey('table-corner-stage'),
       width: width,
-      height: stageHeight,
-      child: Stack(children: [
-        seating,
+      height: originalHeight - lift,
+      child: Stack(clipBehavior: Clip.none, children: [
+        // Preserve the full crescent constraints. Only its shared position
+        // changes, so seat spacing and scaling remain identical.
+        Positioned(top: -lift, left: 0, width: width,
+          height: originalHeight, child: seating),
         Positioned(
           left: (width - stageWidth) / 2,
           bottom: bottomInset * scale,
