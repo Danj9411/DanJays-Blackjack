@@ -52,17 +52,23 @@ void main() {
     final game = LocalGameSession.create();
     game.configureAiPersonality(LocalGameSession.aiId, AiPersonality.basicHero);
     game.betAndDeal(game.minimumBetUnits);
-    expect(game.session.submittedSideBets, isEmpty);
+    // Once the round starts, proposed bets are cleared from the session.
+    // The funded round retains the actual accepted side stakes.
+    expect(game.session.currentRound, isNotNull);
+    expect(game.session.currentRound!.sideStakes, isEmpty);
   });
 
-  test('enabled side bets allow AI preset side wager', () {
+  test('enabled side bets fund AI preset side wager', () {
     final game = LocalGameSession.create(
       settings: const LocalTableSettings(sideBetsEnabled: true),
     );
     game.configureAiPersonality(LocalGameSession.aiId, AiPersonality.basicHero);
     game.betAndDeal(game.minimumBetUnits);
-    expect(game.session.submittedSideBets[LocalGameSession.aiId],
+    expect(game.session.currentRound, isNotNull);
+    expect(game.session.currentRound!.sideStakes[LocalGameSession.aiId],
         game.minimumBetUnits);
+    expect(game.session.currentRound!.sideStakes.containsKey(LocalGameSession.playerId),
+        isFalse);
   });
 
   testWidgets('settings screen saves rules for the next local game', (tester) async {
