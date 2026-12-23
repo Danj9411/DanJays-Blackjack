@@ -77,14 +77,10 @@ class BlackjackTableScreen extends StatelessWidget {
           Wrap(
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.start,
-            spacing: hands.length > 1 ? 3 : 8, runSpacing: 8,
+            spacing: hands.length > 1 ? 1 : 8, runSpacing: 8,
             children: [for (var i = 0; i < hands.length; i++)
               Column(key: ValueKey('hand-${hands[i].handId}'),
                 mainAxisSize: MainAxisSize.min, children: [
-                  if (hands.length > 1)
-                    Text('Hand ${i + 1}', style: TextStyle(color: gold,
-                      fontWeight: activeHandId == hands[i].handId
-                        ? FontWeight.bold : FontWeight.normal)),
                   if (hands[i].total != null)
                     Text(handTotalLabel(hands[i]),
                       key: ValueKey('hand-total-${hands[i].handId}'),
@@ -102,7 +98,7 @@ class BlackjackTableScreen extends StatelessWidget {
                       collapsed: hands.length > 1 &&
                           activeHandId != hands[i].handId)),
                   if (hands[i].wagerUnits != null)
-                    Text('Bet: ${money(hands[i].wagerUnits!)}',
+                    Text(money(hands[i].wagerUnits!),
                       key: ValueKey('hand-bet-${hands[i].handId}'),
                       style: TextStyle(color: gold)),
                   if (hands[i].settledOutcome != null && hands[i].netResultUnits != null)
