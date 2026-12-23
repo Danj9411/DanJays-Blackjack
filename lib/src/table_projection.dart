@@ -6,14 +6,12 @@ import 'insurance_settlement.dart';
 import 'rules.dart';
 import 'wager_ledger.dart';
 
-/// A card face without the physical shoe identifier.
 class CardFace {
   final Rank rank;
   final Suit suit;
   const CardFace(this.rank, this.suit);
 }
 
-/// Immutable public hand information. No mutable engine objects escape.
 class HandView {
   final String handId;
   final List<CardFace> cards;
@@ -39,7 +37,13 @@ class SeatView {
   const SeatView(this.playerId, this.hands);
 }
 
-/// Read-only snapshot intended for a single authenticated player.
+/// A settled side bet. Gross payout includes the original stake.
+class SideBetResultView {
+  final int stakeUnits;
+  final bool won;
+  const SideBetResultView(this.stakeUnits, this.won);
+}
+
 class TableView {
   final SessionPhase phase;
   final int roundNumber;
@@ -60,6 +64,8 @@ class TableView {
   final Set<PlayerAction> availableActions;
   final bool sideBetSettlementPending;
   final int contributionPerMemberUnits;
+  /// Empty until the entire round is settled and the dealer hole card revealed.
+  final Map<String, SideBetResultView> settledSideBets;
 
   const TableView({
     required this.phase,
@@ -81,11 +87,11 @@ class TableView {
     required this.availableActions,
     required this.sideBetSettlementPending,
     required this.contributionPerMemberUnits,
+    this.settledSideBets = const {},
   });
 }
 
 class TableProjection {
-  /// Net result for the main wager, excluding insurance and side bets.
   static int netMainResult(int stake, WagerOutcome outcome) {
     final payout = switch (outcome) {
       WagerOutcome.blackjack => stake + (stake * 3 ~/ 2),
@@ -143,13 +149,11 @@ class TableProjection {
                     surrendered: seat.hands[i].surrendered,
                     doubled: seat.hands[i].doubled,
                     isNatural: seat.hands[i].isNatural,
-                    // All player cards and hand totals are public at the table.
                     total: seat.hands[i].value.total,
                     isSoft: seat.hands[i].value.isSoft,
                     wagerUnits: ledger?.escrow[seat.hands[i].id] ??
                         ((funded?.stakes[seat.seatId] ?? 0) *
                             (seat.hands[i].doubled ? 2 : 1)),
-                    // Results remain hidden until settlement and dealer reveal.
                     settledOutcome: outcomes == null ? null :
                         _mainOutcome(outcomes[seat.seatId]![i], funded!, seat.seatId, i),
                     netResultUnits: outcomes == null ? null :
@@ -167,6 +171,10 @@ class TableProjection {
       availableActions: Set.unmodifiable(actions),
       sideBetSettlementPending: funded?.isSideBetSettlementPending ?? false,
       contributionPerMemberUnits: funded?.settlementContributionPerMemberUnits ?? 0,
+      settledSideBets: Map.unmodifiable(canShowResults ? <String, SideBetResultView>{
+        for (final entry in funded!.sideStakes.entries)
+          entry.key: SideBetResultView(entry.value, funded.sideBetWins[entry.key]!),
+      } : <String, SideBetResultView>{}),
     );
   }
 

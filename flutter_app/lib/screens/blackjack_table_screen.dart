@@ -8,6 +8,7 @@ import '../widgets/dealer_felt_area.dart';
 import '../widgets/hand_result_label.dart';
 import '../widgets/hand_total_label.dart';
 import '../widgets/participant_hand_display.dart';
+import '../widgets/side_bet_result_label.dart';
 import '../widgets/table_corner_stage.dart';
 
 class BlackjackTableScreen extends StatelessWidget {
@@ -61,39 +62,47 @@ class BlackjackTableScreen extends StatelessWidget {
       }
     }
 
+    final ownSideResult = viewerId == null ? null : snapshot?.settledSideBets[viewerId];
     final localSeat = CasinoSeat(label: 'Player', kind: 'You',
       width: hands.length > 1 ? (compact ? 320 : 480) : (compact ? 220 : 270),
       active: activeHandId != null,
-      child: hands.isEmpty ? const Text('No cards dealt') : Wrap(
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.start,
-        spacing: 8, runSpacing: 8,
-        children: [for (var i = 0; i < hands.length; i++)
-          Column(key: ValueKey('hand-${hands[i].handId}'),
-            mainAxisSize: MainAxisSize.min, children: [
-              Text('Hand ${i + 1}${hands[i].wagerUnits == null ? '' : ' ${money(hands[i].wagerUnits!)}'}',
-                style: TextStyle(color: gold,
-                  fontWeight: activeHandId == hands[i].handId
-                    ? FontWeight.bold : FontWeight.normal)),
-              const SizedBox(height: 2),
-              DecoratedBox(
-                decoration: BoxDecoration(border: Border(
-                  bottom: BorderSide(
-                    color: activeHandId == hands[i].handId
-                      ? gold : const Color(0x00000000), width: 2))),
-                child: BlackjackCardRow(cards: hands[i].cards, compact: true)),
-              if (hands[i].total != null)
-                Text(handTotalLabel(hands[i]),
-                  key: ValueKey('hand-total-${hands[i].handId}'),
-                  style: TextStyle(color: gold)),
-              if (hands[i].settledOutcome != null && hands[i].netResultUnits != null)
-                HandResultLabel(outcome: hands[i].settledOutcome!,
-                  netUnits: hands[i].netResultUnits!)
-              else if (hands[i].surrendered)
-                const Text('Surrendered')
-              else if (hands[i].doubled)
-                const Text('Doubled down'),
-            ]),
+      child: hands.isEmpty ? const Text('No cards dealt') : Column(
+        mainAxisSize: MainAxisSize.min, children: [
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.start,
+            spacing: 8, runSpacing: 8,
+            children: [for (var i = 0; i < hands.length; i++)
+              Column(key: ValueKey('hand-${hands[i].handId}'),
+                mainAxisSize: MainAxisSize.min, children: [
+                  Text('Hand ${i + 1}${hands[i].wagerUnits == null ? '' : ' ${money(hands[i].wagerUnits!)}'}',
+                    style: TextStyle(color: gold,
+                      fontWeight: activeHandId == hands[i].handId
+                        ? FontWeight.bold : FontWeight.normal)),
+                  const SizedBox(height: 2),
+                  DecoratedBox(
+                    decoration: BoxDecoration(border: Border(
+                      bottom: BorderSide(
+                        color: activeHandId == hands[i].handId
+                          ? gold : const Color(0x00000000), width: 2))),
+                    child: BlackjackCardRow(cards: hands[i].cards, compact: true)),
+                  if (hands[i].total != null)
+                    Text(handTotalLabel(hands[i]),
+                      key: ValueKey('hand-total-${hands[i].handId}'),
+                      style: TextStyle(color: gold)),
+                  if (hands[i].settledOutcome != null && hands[i].netResultUnits != null)
+                    HandResultLabel(outcome: hands[i].settledOutcome!,
+                      netUnits: hands[i].netResultUnits!)
+                  else if (hands[i].surrendered)
+                    const Text('Surrendered')
+                  else if (hands[i].doubled)
+                    const Text('Doubled down'),
+                ]),
+            ],
+          ),
+          if (ownSideResult != null)
+            SideBetResultLabel(key: const ValueKey('local-side-result'),
+              stakeUnits: ownSideResult.stakeUnits, won: ownSideResult.won),
         ],
       ),
     );
@@ -113,15 +122,21 @@ class BlackjackTableScreen extends StatelessWidget {
               for (final seat in others.where((s) => s.playerId == otherIds[i]))
                 ...seat.hands,
             ];
+            final sideResult = snapshot?.settledSideBets[otherIds[i]];
             return participantHands.isEmpty
               ? const Text('Waiting to deal', textAlign: TextAlign.center)
-              : Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6,
-                  children: [for (var handIndex = 0;
-                      handIndex < participantHands.length; handIndex++)
-                    ParticipantHandDisplay(
-                      hand: participantHands[handIndex],
-                      handNumber: participantHands.length > 1 ? handIndex + 1 : null,
-                    )]);
+              : Column(mainAxisSize: MainAxisSize.min, children: [
+                  Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6,
+                    children: [for (var handIndex = 0;
+                        handIndex < participantHands.length; handIndex++)
+                      ParticipantHandDisplay(
+                        hand: participantHands[handIndex],
+                        handNumber: participantHands.length > 1 ? handIndex + 1 : null,
+                      )]),
+                  if (sideResult != null)
+                    SideBetResultLabel(key: ValueKey('side-result-${otherIds[i]}'),
+                      stakeUnits: sideResult.stakeUnits, won: sideResult.won),
+                ]);
           }),
         )),
     ];
