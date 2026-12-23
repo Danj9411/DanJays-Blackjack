@@ -42,8 +42,6 @@ class CasinoSeat extends StatelessWidget {
       ),
     );
     if (uniform) {
-      // Identity and vacant-seat markers remain fixed as cards appear.
-      // The cards occupy their own bounded region above the name.
       return SizedBox(
         key: ValueKey('seat-$label'),
         width: 180, height: 180,
@@ -79,13 +77,16 @@ class SeatAssignment {
 class CrescentSeating extends StatelessWidget {
   const CrescentSeating({super.key, required this.player,
     required this.aiPresent, this.aiActive = false, this.aiCards,
-    this.assignments, this.onEmptySeatTap});
+    this.assignments, this.onEmptySeatTap, this.onOccupiedSeatTap,
+    this.localSeatPosition = 4});
   final Widget player;
   final bool aiPresent;
   final bool aiActive;
   final Widget? aiCards;
   final List<SeatAssignment>? assignments;
   final ValueChanged<int>? onEmptySeatTap;
+  final ValueChanged<int>? onOccupiedSeatTap;
+  final int localSeatPosition;
 
   @override
   Widget build(BuildContext context) {
@@ -113,12 +114,21 @@ class CrescentSeating extends StatelessWidget {
       }
       final seats = <Widget>[
         for (var position = 1; position <= 7; position++)
-          assigned[position] ?? GestureDetector(
-            key: ValueKey('empty-seat-action-$position'),
-            behavior: HitTestBehavior.opaque,
-            onTap: onEmptySeatTap == null ? null : () => onEmptySeatTap!(position),
-            child: CasinoSeat(label: 'Seat $position', kind: 'Empty', width: 64),
-          ),
+          assigned[position] == null
+              ? GestureDetector(
+                  key: ValueKey('empty-seat-action-$position'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onEmptySeatTap == null ? null : () => onEmptySeatTap!(position),
+                  child: CasinoSeat(label: 'Seat $position', kind: 'Empty', width: 64),
+                )
+              : position == localSeatPosition || onOccupiedSeatTap == null
+                  ? assigned[position]!
+                  : GestureDetector(
+                      key: ValueKey('occupied-seat-action-$position'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onOccupiedSeatTap!(position),
+                      child: assigned[position]!,
+                    ),
       ];
       if (compact) {
         final occupied = <Widget>[
