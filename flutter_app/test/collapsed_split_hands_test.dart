@@ -28,11 +28,16 @@ void main() {
       final row = tester.widget<BlackjackCardRow>(
         find.byKey(ValueKey('cards-you-h$i')));
       expect(row.collapsed, i != 2);
+      expect(find.byKey(ValueKey('hand-bet-you-h$i')), findsOneWidget);
     }
     final handWrap = tester.widget<Wrap>(find.ancestor(
       of: find.byKey(const ValueKey('hand-you-h2')),
       matching: find.byType(Wrap)).first);
-    expect(handWrap.spacing, 3);
+    expect(handWrap.spacing, 1);
+    expect(find.text('Hand 1'), findsNothing);
+    expect(find.text('Hand 2'), findsNothing);
+    expect(find.text('Bet: \$1.25'), findsNothing);
+    expect(find.text('\$1.25'), findsNWidgets(4));
     expect(tester.takeException(), isNull);
   });
 
