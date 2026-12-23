@@ -6,7 +6,7 @@ import 'local_table_settings.dart';
 /// payouts go through the backend; Flutter receives a player projection.
 class LocalGameSession {
   LocalGameSession._(this.session, this.settings) {
-    _bots[aiId] = AiPlayerController(session, aiId);
+    _registerAi(aiId);
   }
 
   static const playerId = 'you';
@@ -16,7 +16,19 @@ class LocalGameSession {
   final LocalTableSettings settings;
   final Map<String, AiPlayerController> _bots = {};
   final Map<String, int> aiSeatPositions = {aiId: 3};
+  final Map<String, String> aiNames = {};
+  final Map<String, AiBettingProfile> aiBettingProfiles = {};
+  final AiNamePool _namePool = AiNamePool(const [
+    'Ace', 'Maverick', 'Lucky', 'River', 'Sage', 'Jinx',
+    'Chip', 'Rook', 'Blaze', 'Nova', 'Scout', 'Indigo',
+  ]);
   int _nextBotNumber = 2;
+
+  void _registerAi(String id) {
+    _bots[id] = AiPlayerController(session, id);
+    aiNames[id] = _namePool.next('AI ${id.substring(3)}');
+    aiBettingProfiles[id] = const AiBettingProfile();
+  }
 
   factory LocalGameSession.create({LocalTableSettings? settings}) {
     final chosen = settings ?? LocalTablePreferences.current;
@@ -46,9 +58,23 @@ class LocalGameSession {
       session.submittedBets.isEmpty && session.submittedSideBets.isEmpty &&
       session.readyPlayers.isEmpty;
 
+  void configureAiBetting(String id, {required int mainBetMultiplier,
+      required bool placeSideBet}) {
+    if (!_bots.containsKey(id)) {
+      throw ArgumentError.value(id, 'id', 'Not a seated AI');
+    }
+    if (!canManageSeats) {
+      throw StateError('AI betting can only change before wagers are submitted');
+    }
+    if (mainBetMultiplier < 1 || mainBetMultiplier > 5) {
+      throw ArgumentError.value(mainBetMultiplier, 'mainBetMultiplier');
+    }
+    aiBettingProfiles[id] = AiBettingProfile(
+      mainBetMultiplier: mainBetMultiplier, placeSideBet: placeSideBet);
+  }
+
   /// Remove an AI only at a clean betting boundary. The AI receives its
   /// ordinary pot share through the pool's existing color-up operation.
-  /// This cannot discard an unsettled hand or another player's wager.
   void removeAi(String id) {
     if (!_bots.containsKey(id)) {
       throw ArgumentError.value(id, 'id', 'Not a seated AI');
@@ -56,7 +82,6 @@ class LocalGameSession {
     if (!canManageSeats) {
       throw StateError('Finish the current hand and clear bets before changing seats');
     }
-    // Preflight the remaining reserve before mutating the betting window.
     final memberCount = session.pool.members.length;
     final potAfter = session.pool.potUnits -
         session.pool.potUnits ~/ memberCount;
@@ -68,11 +93,11 @@ class LocalGameSession {
     session.pool.leave(id);
     _bots.remove(id);
     aiSeatPositions.remove(id);
+    aiNames.remove(id);
+    aiBettingProfiles.remove(id);
     session.openBetting(participants);
   }
 
-  /// Adds a real bot before any bets have been submitted. No financial or
-  /// round state is discarded: a nonempty betting window is rejected.
   String addAiAtSeat(int position, {required int localSeatPosition}) {
     if (position < 1 || position > 7 || position == localSeatPosition ||
         aiSeatPositions.containsValue(position)) {
@@ -90,7 +115,7 @@ class LocalGameSession {
     final id = 'bot${_nextBotNumber++}';
     session.cancelBetting();
     session.pool.join(id, isHuman: false, balanceUnits: 4000);
-    _bots[id] = AiPlayerController(session, id);
+    _registerAi(id);
     aiSeatPositions[id] = position;
     session.openBetting(participants);
     return id;
@@ -119,8 +144,15 @@ class LocalGameSession {
       throw ArgumentError.value(units, 'units', 'Invalid chip increment, maximum or unaffordable wager');
     }
     session.submitBet(playerId, units);
-    for (final bot in _bots.values) {
-      bot.betAndReady();
+    for (final id in _bots.keys) {
+      final profile = aiBettingProfiles[id]!;
+      final bankroll = session.pool.members.singleWhere((m) => m.id == id).balanceUnits;
+      final main = profile.mainWager(minimumBetUnits, bankroll,
+          maximumUnits: maximumBetUnits);
+      session.submitBet(id, main);
+      final side = profile.sideWager(minimumBetUnits, bankroll - main);
+      if (side != null) session.submitSideBet(id, side);
+      session.markReady(id);
     }
     session.markReady(playerId);
     advanceBot();
