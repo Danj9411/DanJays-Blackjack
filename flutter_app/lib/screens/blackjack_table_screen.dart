@@ -31,6 +31,13 @@ class BlackjackTableScreen extends StatelessWidget {
   final Map<String, String> participantNames;
   static String money(int units) => '\$${(units / 4).toStringAsFixed(2)}';
 
+  static String compactOutcome(WagerOutcome outcome) => switch (outcome) {
+    WagerOutcome.blackjack || WagerOutcome.win || WagerOutcome.evenMoney => 'WIN!',
+    WagerOutcome.loss || WagerOutcome.surrender => 'LOSS',
+    WagerOutcome.push => 'PUSH',
+    _ => 'RESULT',
+  };
+
   @override
   Widget build(BuildContext context) {
     final layout = TableLayout.of(context);
@@ -63,12 +70,12 @@ class BlackjackTableScreen extends StatelessWidget {
     }
 
     final ownSideResult = viewerId == null ? null : snapshot?.settledSideBets[viewerId];
-    // A first Hit/Double adds a card, Stand/Surrender finishes the hand, and
-    // Split creates multiple hands. In each case the early side-bet notice
-    // has served its purpose. Other players' notices are unaffected.
     final showLocalSideResult = ownSideResult != null && hands.length == 1 &&
         hands.first.cards.length == 2 && !hands.first.finished &&
         !hands.first.surrendered && !hands.first.doubled;
+    final splitSummary = hands.length > 1 && snapshot?.phase == SessionPhase.roundSettled;
+    final combinedNet = hands.fold<int>(0, (total, hand) => total + (hand.netResultUnits ?? 0));
+    final allHandsSettled = hands.every((hand) => hand.settledOutcome != null && hand.netResultUnits != null);
     final localSeat = CasinoSeat(label: 'Player', kind: 'You',
       width: hands.length > 1 ? (compact ? 320 : 480) : (compact ? 220 : 270),
       active: activeHandId != null,
@@ -89,21 +96,29 @@ class BlackjackTableScreen extends StatelessWidget {
                   DecoratedBox(
                     decoration: BoxDecoration(border: Border(
                       bottom: BorderSide(
-                        color: activeHandId == hands[i].handId
+                        color: !splitSummary && activeHandId == hands[i].handId
                           ? gold : const Color(0x00000000), width: 2))),
                     child: BlackjackCardRow(
                       key: ValueKey('cards-${hands[i].handId}'),
                       cards: hands[i].cards,
                       compact: true,
                       collapsed: hands.length > 1 &&
-                          activeHandId != hands[i].handId)),
+                          (splitSummary || activeHandId != hands[i].handId))),
                   if (hands[i].wagerUnits != null)
                     Text(money(hands[i].wagerUnits!),
                       key: ValueKey('hand-bet-${hands[i].handId}'),
                       style: TextStyle(color: gold)),
                   if (hands[i].settledOutcome != null && hands[i].netResultUnits != null)
-                    HandResultLabel(outcome: hands[i].settledOutcome!,
-                      netUnits: hands[i].netResultUnits!)
+                    if (splitSummary)
+                      Text(compactOutcome(hands[i].settledOutcome!),
+                        key: ValueKey('compact-result-${hands[i].handId}'),
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12,
+                          color: hands[i].netResultUnits! > 0 ? const Color(0xFF8FE1A3)
+                              : hands[i].netResultUnits! < 0 ? const Color(0xFFFFB4AB)
+                              : gold))
+                    else
+                      HandResultLabel(outcome: hands[i].settledOutcome!,
+                        netUnits: hands[i].netResultUnits!)
                   else if (hands[i].surrendered)
                     const Text('Surrendered')
                   else if (hands[i].doubled)
@@ -111,6 +126,15 @@ class BlackjackTableScreen extends StatelessWidget {
                 ]),
             ],
           ),
+          if (splitSummary && allHandsSettled) ...[
+            const SizedBox(height: 4),
+            Text('Net: ${combinedNet > 0 ? '+' : combinedNet < 0 ? '-' : ''}${money(combinedNet.abs())}',
+              key: const ValueKey('combined-split-net'),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontWeight: FontWeight.bold,
+                color: combinedNet > 0 ? const Color(0xFF8FE1A3)
+                    : combinedNet < 0 ? const Color(0xFFFFB4AB) : gold)),
+          ],
           if (showLocalSideResult)
             SideBetResultLabel(key: const ValueKey('local-side-result'),
               stakeUnits: ownSideResult.stakeUnits, won: ownSideResult.won),
