@@ -20,7 +20,10 @@ class LocalGameSession {
   factory LocalGameSession.create({LocalTableSettings? settings}) {
     final chosen = settings ?? LocalTablePreferences.current;
     chosen.validate();
-    final pool = PoolLedger(minimumBetUnits: chosen.minimumBetUnits);
+    final pool = PoolLedger(
+      minimumBetUnits: chosen.minimumBetUnits,
+      initialBuyInUnits: chosen.maximumBetUnits,
+    );
     pool.join(playerId, isHuman: true, balanceUnits: 4000);
     pool.join(aiId, isHuman: false, balanceUnits: 4000);
     final session = BlackjackSession(

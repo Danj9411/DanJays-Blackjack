@@ -5,13 +5,15 @@ import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 class LocalTableSettings {
   const LocalTableSettings({
     this.minimumBetUnits = 5,
-    this.maximumBetUnits,
+    int? maximumBetUnits = -1,
     this.smallestChipUnits = 1,
     this.decks = 4,
     this.dealerHitsSoft17 = false,
-  });
+  }) : maximumBetUnits = maximumBetUnits == -1
+          ? minimumBetUnits * 5 : maximumBetUnits;
 
   final int minimumBetUnits;
+  /// Null explicitly means no maximum; omitted means five times minimum.
   final int? maximumBetUnits;
   final int smallestChipUnits;
   final int decks;
@@ -25,10 +27,11 @@ class LocalTableSettings {
                 maximumBetUnits! % smallestChipUnits != 0))) {
       throw ArgumentError('Bet limits must be positive chip multiples; maximum must be at least minimum.');
     }
-    // Local games currently give each participant 4000 quarter-units.
-    // Their first buy-in is twice the minimum, leaving room for a wager.
-    if (minimumBetUnits > 1333) {
-      throw ArgumentError('Minimum bet is too large for the local starting bankroll.');
+    // Local bankrolls begin at 4000 quarter-units. Preserve enough after
+    // the first equal buy-in for at least one minimum wager.
+    final initialBuyIn = maximumBetUnits ?? minimumBetUnits * 2;
+    if (initialBuyIn + minimumBetUnits > 4000) {
+      throw ArgumentError('Buy-in and minimum wager exceed the local starting bankroll.');
     }
     RulesConfig(decks: decks, dealerHitsSoft17: dealerHitsSoft17).validate();
   }

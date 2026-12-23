@@ -12,6 +12,9 @@ class PoolMember {
 
 class PoolLedger {
   final int minimumBetUnits;
+  /// Optional host-selected initial contribution per member. Existing core
+  /// callers retain the original two-minimum default when this is omitted.
+  final int? initialBuyInUnits;
   final List<PoolMember> _members = [];
   final List<PoolMember> _departedHumans = [];
   final Map<String, PoolMember> _inactiveHumans = {};
@@ -21,9 +24,10 @@ class PoolLedger {
   bool _closed = false;
   WagerLedger? _activeWagers;
 
-  PoolLedger({required this.minimumBetUnits}) {
-    if (minimumBetUnits <= 0) {
-      throw ArgumentError.value(minimumBetUnits, 'minimumBetUnits');
+  PoolLedger({required this.minimumBetUnits, this.initialBuyInUnits}) {
+    if (minimumBetUnits <= 0 ||
+        (initialBuyInUnits != null && initialBuyInUnits! < minimumBetUnits)) {
+      throw ArgumentError('Initial buy-in must be at least the minimum bet');
     }
   }
 
@@ -107,7 +111,7 @@ class PoolLedger {
   }
 
   int requiredBuyInUnits() => _members.isEmpty
-      ? minimumBetUnits * 2
+      ? (initialBuyInUnits ?? minimumBetUnits * 2)
       : _potUnits ~/ _members.length;
 
   int join(String id, {required bool isHuman, required int balanceUnits}) {
