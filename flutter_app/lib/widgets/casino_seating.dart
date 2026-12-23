@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/casino_theme.dart';
 
-/// Desktop seats share one footprint; only vacant seats need a betting circle.
+/// Desktop seats share fixed anchors regardless of hand content or phase.
 class _UniformSeatGeometry extends InheritedWidget {
   const _UniformSeatGeometry({required super.child});
   static bool enabled(BuildContext context) =>
@@ -24,38 +24,46 @@ class CasinoSeat extends StatelessWidget {
     final gold = CasinoPalette.classicGreen.accent;
     final uniform = _UniformSeatGeometry.enabled(context);
     final vacant = kind == 'Empty';
+    final identity = Column(mainAxisSize: MainAxisSize.min, children: [
+      Text(label, textAlign: TextAlign.center,
+        style: TextStyle(color: gold, fontSize: 12,
+          fontWeight: FontWeight.bold,
+          decoration: active ? TextDecoration.underline : null)),
+      Text(kind, textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 10)),
+    ]);
+    final spot = Container(
+      key: ValueKey('betting-spot-$label'),
+      width: 46, height: 46,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: const Color(0x11000000),
+        border: Border.all(color: gold, width: 1.5),
+      ),
+    );
+    if (uniform) {
+      // Identity and vacant-seat markers remain fixed as cards appear.
+      // The cards occupy their own bounded region above the name.
+      return SizedBox(
+        key: ValueKey('seat-$label'),
+        width: 180, height: 180,
+        child: Stack(alignment: Alignment.topCenter, children: [
+          if (child != null)
+            Positioned(top: 0, left: 0, right: 0, height: 130,
+              child: FittedBox(fit: BoxFit.scaleDown, child: child!)),
+          if (vacant)
+            Positioned(bottom: 34, child: spot),
+          Positioned(bottom: 0, left: 0, right: 0, child: identity),
+        ]),
+      );
+    }
     return SizedBox(
       key: ValueKey('seat-$label'),
-      width: uniform ? 180 : width,
+      width: width,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (child != null) ...[
-          if (uniform)
-            // Occupied seats use the space formerly reserved for a circle.
-            // Keep a bounded card area so tall and split hands cannot overflow.
-            SizedBox(width: 180, height: vacant ? 94 : 136,
-              child: FittedBox(fit: BoxFit.scaleDown, child: child!))
-          else
-            child!,
-          const SizedBox(height: 5),
-        ],
-        if (vacant) ...[
-          Container(
-            key: ValueKey('betting-spot-$label'),
-            width: 46, height: 46,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(0x11000000),
-              border: Border.all(color: gold, width: 1.5),
-            ),
-          ),
-          const SizedBox(height: 3),
-        ],
-        Text(label, textAlign: TextAlign.center,
-          style: TextStyle(color: gold, fontSize: 12,
-            fontWeight: FontWeight.bold,
-            decoration: active ? TextDecoration.underline : null)),
-        Text(kind, textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 10)),
+        if (child != null) ...[child!, const SizedBox(height: 5)],
+        if (vacant) ...[spot, const SizedBox(height: 3)],
+        identity,
       ]),
     );
   }
