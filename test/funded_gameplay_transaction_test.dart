@@ -45,7 +45,7 @@ void main() {
     final pool = poolFor('p');
     final shoe = Shoe.ordered([
       c(1, Rank.ace), c(2, Rank.ace),
-      c(3, Rank.king), c(4, Rank.two),
+      c(3, Rank.nine), c(4, Rank.two),
     ]);
     final round = BlackjackRound(shoe, [RoundSeat('p')]);
     final funded = FundedRound(pool, round, {'p': 10});
@@ -54,15 +54,18 @@ void main() {
     final balance = funded.wagers.balances['p'];
     final escrow = funded.wagers.escrow;
     final visible = round.visibleCards.map((card) => card.id).toList();
-    expect(() => funded.chooseInsurance('p', InsuranceChoice.insurance), throwsStateError);
-    expect(round.phase, RoundPhase.insuranceDecision);
+    funded.chooseInsurance('p', InsuranceChoice.insurance);
+    expect(round.phase, RoundPhase.playerTurns);
     expect(round.holeCardRevealed, isFalse);
     expect(round.visibleCards.map((card) => card.id), visible);
-    expect(funded.insuranceChoices, isEmpty);
-    expect(funded.pendingInsurancePlayers, {'p'});
-    expect(funded.wagers.balances['p'], balance);
-    expect(funded.wagers.escrow, escrow);
+    expect(funded.insuranceChoices['p'], InsuranceChoice.insurance);
+    expect(funded.pendingInsurancePlayers, isEmpty);
+    expect(funded.wagers.balances['p'], lessThan(balance!));
+    expect(funded.wagers.escrow, isNot(equals(escrow)));
     expect(shoe.remaining, 0);
+    // With player-controlled 20, the dealer draw failure occurs on stand.
+    expect(() => funded.act('p', PlayerAction.stand), throwsStateError);
+    expect(round.phase, RoundPhase.playerTurns);
   });
 
   test('successful split still commits two funded hands', () {

@@ -14,10 +14,11 @@ Set<PlayerAction> legalActions(PlayerHand hand, {
   required int availableAdditionalStakeUnits,
   int maxHands = 4,
 }) {
-  // A natural 21 is a player decision, not an automatic stand.
-  // Other hands reaching 21 after drawing still finish automatically.
+  // Naturals and split 21s remain player decisions. Other post-hit 21s finish.
   if (hand.finished || hand.isBust ||
-      (hand.value.total == 21 && !hand.isNatural)) return {};
+      (hand.value.total == 21 && !hand.isNatural && !hand.isSplitHand)) {
+    return {};
+  }
   final actions = <PlayerAction>{PlayerAction.hit, PlayerAction.stand};
   if (hand.cards.length == 2) {
     actions.add(PlayerAction.surrender);
