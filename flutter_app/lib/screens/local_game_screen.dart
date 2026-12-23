@@ -183,14 +183,14 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     final current = editingSide ? _sideBetUnits : _betUnits;
     final other = editingSide ? _betUnits : _sideBetUnits;
     final available = game.affordableBetUnits - other;
+    final maximum = editingSide ? game.sideMaximumBetUnits : game.maximumBetUnits;
     final next = ChipBetModel.addChip(current, chipUnits,
         affordableUnits: available,
-        maximumUnits: game.maximumBetUnits);
+        maximumUnits: maximum);
     if (next == null) {
       final proposed = current + chipUnits;
-      final maximum = game.maximumBetUnits;
       final message = maximum != null && proposed > maximum
-          ? 'Table maximum is ${BlackjackTableScreen.money(maximum)} per wager.'
+          ? '${editingSide ? 'Side-bet' : 'Table'} maximum is ${BlackjackTableScreen.money(maximum)}.'
           : proposed > available
               ? 'Not enough bankroll for both wagers. Available: ${BlackjackTableScreen.money(game.affordableBetUnits)}.'
               : 'Unable to add that chip.';
@@ -205,10 +205,12 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     if (previous == null) return;
     final game = widget.game;
     final side = game.settings.sideBetsEnabled ? (_previousSideBetUnits ?? 0) : 0;
-    if (previous + side > game.affordableBetUnits ||
-        (game.maximumBetUnits != null &&
-            (previous > game.maximumBetUnits! || side > game.maximumBetUnits!))) {
-      setState(() => _error = 'Not enough bankroll or table limit to repeat wagers.');
+    final validMain = previous >= game.minimumBetUnits &&
+        (game.maximumBetUnits == null || previous <= game.maximumBetUnits!);
+    final validSide = side == 0 || side >= game.sideMinimumBetUnits &&
+        (game.sideMaximumBetUnits == null || side <= game.sideMaximumBetUnits!);
+    if (!validMain || !validSide || previous + side > game.affordableBetUnits) {
+      setState(() => _error = 'Not enough bankroll or wager limits to repeat bets.');
       return;
     }
     setState(() {
@@ -223,10 +225,10 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     final game = widget.game;
     if (!game.settings.sideBetsEnabled) return _sideBetUnits == 0;
     if (_sideBetUnits == 0) return true;
-    return _sideBetUnits >= game.minimumBetUnits &&
+    return _sideBetUnits >= game.sideMinimumBetUnits &&
         _sideBetUnits % game.smallestChipUnits == 0 &&
-        (game.maximumBetUnits == null ||
-            _sideBetUnits <= game.maximumBetUnits!);
+        (game.sideMaximumBetUnits == null ||
+            _sideBetUnits <= game.sideMaximumBetUnits!);
   }
 
   void _placeBet() {
@@ -243,7 +245,7 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
       return;
     }
     if (!_validSideBet) {
-      setState(() => _error = 'Side bet must be zero or meet the table minimum, maximum and chip size.');
+      setState(() => _error = 'Side bet must be zero or meet its own minimum, maximum and chip size.');
       return;
     }
     try {
@@ -282,6 +284,10 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
         showManagement: false,
       );
       if (game.settings.sideBetsEnabled) {
+        // Selected target is gold; unselected target is dark felt with gold trim.
+        final chipStyle = TextStyle(fontWeight: FontWeight.bold,
+            color: const Color(0xFF123526));
+        final idleStyle = TextStyle(fontWeight: FontWeight.bold, color: gold);
         betLabel = Column(mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end, children: [
           Wrap(spacing: 6, runSpacing: 2, children: [
@@ -289,12 +295,22 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
               key: const ValueKey('bet-target-main'),
               label: const Text('Main'),
               selected: !_editingSideBet,
+              selectedColor: gold,
+              backgroundColor: const Color(0xFF123526),
+              side: BorderSide(color: gold),
+              labelStyle: !_editingSideBet ? chipStyle : idleStyle,
+              showCheckmark: false,
               onSelected: (_) => setState(() => _editingSideBet = false),
             ),
             ChoiceChip(
               key: const ValueKey('bet-target-side'),
               label: const Text('Side'),
               selected: _editingSideBet,
+              selectedColor: gold,
+              backgroundColor: const Color(0xFF123526),
+              side: BorderSide(color: gold),
+              labelStyle: _editingSideBet ? chipStyle : idleStyle,
+              showCheckmark: false,
               onSelected: (_) => setState(() => _editingSideBet = true),
             ),
           ]),
