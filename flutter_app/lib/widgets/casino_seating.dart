@@ -29,9 +29,8 @@ class CasinoSeat extends StatelessWidget {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (child != null) ...[
           if (uniform)
-            // Give the hand artwork room without changing seat anchors.
-            // Long and split hands still scale down within a fixed footprint.
-            SizedBox(width: 180, height: 100,
+            // Reserve room for the circle and labels in the fixed 180px seat.
+            SizedBox(width: 180, height: 94,
               child: FittedBox(fit: BoxFit.scaleDown, child: child!))
           else
             child!,

@@ -1,4 +1,5 @@
 import 'package:danjays_blackjack_app/widgets/blackjack_card_row.dart';
+import 'package:danjays_blackjack_app/widgets/blackjack_card_widget.dart';
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,8 +13,8 @@ void main() {
     ))));
     final fan = find.byKey(const ValueKey('compact-card-fan'));
     expect(fan, findsOneWidget);
-    expect(tester.getSize(fan).height, 200);
-    expect(tester.getSize(fan).width, 164);
+    expect(tester.getSize(fan).height, BlackjackCardWidget.compactHeight + 6 * 17);
+    expect(tester.getSize(fan).width, BlackjackCardWidget.compactWidth + 6 * 20);
     expect(tester.takeException(), isNull);
   });
 }
