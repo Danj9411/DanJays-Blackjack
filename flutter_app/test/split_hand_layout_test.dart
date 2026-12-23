@@ -32,23 +32,14 @@ void main() {
     await tester.pumpWidget(const MaterialApp(
       home: BlackjackTableScreen(view: view, viewerId: 'you', activeHandId: 'hand-b'),
     ));
-    expect(find.text('Hand 1'), findsOneWidget);
-    expect(find.text('Hand 2'), findsOneWidget);
+    expect(find.text('Hand 1'), findsNothing);
+    expect(find.text('Hand 2'), findsNothing);
     final a = tester.getTopLeft(find.byKey(const ValueKey('hand-hand-a')));
     final b = tester.getTopLeft(find.byKey(const ValueKey('hand-hand-b')));
     expect(b.dx, greaterThan(a.dx));
     expect((a.dy - b.dy).abs(), lessThan(2));
 
-    // Active hand uses bold text and a gold underline rather than the
-    // oversized 'YOUR TURN' label that previously shrank the cards.
-    final firstLabel = tester.widget<Text>(find.descendant(
-      of: find.byKey(const ValueKey('hand-hand-a')),
-      matching: find.text('Hand 1')));
-    final secondLabel = tester.widget<Text>(find.descendant(
-      of: find.byKey(const ValueKey('hand-hand-b')),
-      matching: find.text('Hand 2')));
-    expect(firstLabel.style?.fontWeight, FontWeight.normal);
-    expect(secondLabel.style?.fontWeight, FontWeight.bold);
+    // Active hand remains identified by its gold underline, not a text label.
     final activeUnderline = tester.widget<DecoratedBox>(find.descendant(
       of: find.byKey(const ValueKey('hand-hand-b')),
       matching: find.byType(DecoratedBox)).first);
