@@ -40,42 +40,35 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     }
   }
 
-  Future<void> _manageAiSeats() async {
+  Future<void> _selectOccupiedSeat(int position) async {
     final game = widget.game;
     if (!game.canManageSeats) return;
-    final entries = game.aiSeatPositions.entries.toList()
-      ..sort((a, b) => a.value.compareTo(b.value));
-    if (entries.isEmpty) return;
-    final choice = await showModalBottomSheet<(String, String)>(
+    final matches = game.aiSeatPositions.entries.where((entry) => entry.value == position);
+    if (matches.isEmpty) return;
+    final aiId = matches.single.key;
+    final choice = await showModalBottomSheet<String>(
       context: context,
-      builder: (context) => SafeArea(child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const ListTile(title: Text('Manage AI Seats'),
-            subtitle: Text('Changes are available before bets are submitted.')),
-          for (final entry in entries) ...[
-            ListTile(title: Text('Seat ${entry.value}'),
-              subtitle: Text('AI player ${entry.key}')),
-            ListTile(key: ValueKey('remove-ai-${entry.key}'),
-              leading: const Icon(Icons.person_remove_outlined),
-              title: Text('Remove AI from Seat ${entry.value}'),
-              onTap: () => Navigator.pop(context, (entry.key, 'remove'))),
-            ListTile(key: ValueKey('take-ai-seat-${entry.key}'),
-              leading: const Icon(Icons.event_seat_outlined),
-              title: Text('Take Seat ${entry.value}'),
-              subtitle: const Text('Remove AI and move your seat here'),
-              onTap: () => Navigator.pop(context, (entry.key, 'take'))),
-          ],
+      builder: (context) => SafeArea(child: Column(
+        mainAxisSize: MainAxisSize.min, children: [
+          ListTile(title: Text('Seat $position'), subtitle: const Text('AI player')),
+          ListTile(key: ValueKey('remove-ai-$aiId'),
+            leading: const Icon(Icons.person_remove_outlined),
+            title: const Text('Remove AI'),
+            onTap: () => Navigator.pop(context, 'remove')),
+          ListTile(key: ValueKey('take-ai-seat-$aiId'),
+            leading: const Icon(Icons.event_seat_outlined),
+            title: const Text('Take This Seat'),
+            subtitle: const Text('Remove AI and move here'),
+            onTap: () => Navigator.pop(context, 'take')),
           ListTile(title: const Text('Cancel'),
             onTap: () => Navigator.pop(context)),
-        ]),
+        ],
       )),
     );
     if (!mounted || choice == null) return;
-    final position = game.aiSeatPositions[choice.$1];
-    if (position == null) return;
     _run(() {
-      game.removeAi(choice.$1);
-      if (choice.$2 == 'take') _localSeatPosition = position;
+      game.removeAi(aiId);
+      if (choice == 'take') _localSeatPosition = position;
     });
   }
 
@@ -261,52 +254,43 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
 
     return PopScope(
       canPop: game.canLeave,
-      child: Stack(children: [
-        BlackjackTableScreen(
-          view: view,
-          viewerId: LocalGameSession.playerId,
-          minimumBetUnits: game.minimumBetUnits,
-          maximumBetUnits: game.maximumBetUnits,
-          activeHandId: game.activeHumanHandId,
-          localSeatPosition: _localSeatPosition,
-          participantPositions: game.aiSeatPositions,
-          onEmptySeatTap: game.canManageSeats ? _selectEmptySeat : null,
-          controls: TableControlDock(
-            chips: chips,
-            leftActions: leftControls.isEmpty ? null : Wrap(
-              spacing: 10, runSpacing: 8, children: leftControls),
-            actions: Column(mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end, children: [
-                if (betLabel != null) ...[
-                  betLabel,
-                  const SizedBox(height: 10),
-                ],
-                Wrap(alignment: WrapAlignment.end,
-                  spacing: 10, runSpacing: 8, children: rightControls),
-                if (view.phase == SessionPhase.betting) ...[
-                  const SizedBox(height: 2),
-                  Wrap(spacing: 4, children: [
-                    TextButton(onPressed: () => _setBet(0),
-                      child: const Text('Clear Bet')),
-                    TextButton(onPressed: _previousBetUnits == null ? null : _repeatBet,
-                      child: const Text('Repeat Bet')),
-                  ]),
-                ],
-              ]),
-            error: _error == null ? null : Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(_error!, style: const TextStyle(color: Color(0xFFFFB4AB)))),
-          ),
+      child: BlackjackTableScreen(
+        view: view,
+        viewerId: LocalGameSession.playerId,
+        minimumBetUnits: game.minimumBetUnits,
+        maximumBetUnits: game.maximumBetUnits,
+        activeHandId: game.activeHumanHandId,
+        localSeatPosition: _localSeatPosition,
+        participantPositions: game.aiSeatPositions,
+        onEmptySeatTap: game.canManageSeats ? _selectEmptySeat : null,
+        onOccupiedSeatTap: game.canManageSeats ? _selectOccupiedSeat : null,
+        controls: TableControlDock(
+          chips: chips,
+          leftActions: leftControls.isEmpty ? null : Wrap(
+            spacing: 10, runSpacing: 8, children: leftControls),
+          actions: Column(mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end, children: [
+              if (betLabel != null) ...[
+                betLabel,
+                const SizedBox(height: 10),
+              ],
+              Wrap(alignment: WrapAlignment.end,
+                spacing: 10, runSpacing: 8, children: rightControls),
+              if (view.phase == SessionPhase.betting) ...[
+                const SizedBox(height: 2),
+                Wrap(spacing: 4, children: [
+                  TextButton(onPressed: () => _setBet(0),
+                    child: const Text('Clear Bet')),
+                  TextButton(onPressed: _previousBetUnits == null ? null : _repeatBet,
+                    child: const Text('Repeat Bet')),
+                ]),
+              ],
+            ]),
+          error: _error == null ? null : Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_error!, style: const TextStyle(color: Color(0xFFFFB4AB)))),
         ),
-        if (game.canManageSeats && game.aiSeatPositions.isNotEmpty)
-          Positioned(top: 64, right: 16,
-            child: OutlinedButton.icon(
-              key: const ValueKey('manage-ai-seats'),
-              onPressed: _manageAiSeats,
-              icon: const Icon(Icons.event_seat_outlined),
-              label: const Text('Manage AI Seats'),
-            )),
-      ]),
+      ),
     );
   }
 }
