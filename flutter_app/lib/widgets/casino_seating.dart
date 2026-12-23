@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/casino_theme.dart';
 
-/// Desktop seats share one card footprint and one betting-circle size.
+/// Desktop seats share one footprint; only vacant seats need a betting circle.
 class _UniformSeatGeometry extends InheritedWidget {
   const _UniformSeatGeometry({required super.child});
   static bool enabled(BuildContext context) =>
@@ -23,33 +23,37 @@ class CasinoSeat extends StatelessWidget {
   Widget build(BuildContext context) {
     final gold = CasinoPalette.classicGreen.accent;
     final uniform = _UniformSeatGeometry.enabled(context);
+    final vacant = kind == 'Empty';
     return SizedBox(
       key: ValueKey('seat-$label'),
       width: uniform ? 180 : width,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (child != null) ...[
           if (uniform)
-            // Reserve room for the circle and labels in the fixed 180px seat.
-            SizedBox(width: 180, height: 94,
+            // Occupied seats use the space formerly reserved for a circle.
+            // Keep a bounded card area so tall and split hands cannot overflow.
+            SizedBox(width: 180, height: vacant ? 94 : 136,
               child: FittedBox(fit: BoxFit.scaleDown, child: child!))
           else
             child!,
           const SizedBox(height: 5),
         ],
-        Container(
-          key: ValueKey('betting-spot-$label'),
-          width: 46, height: 46,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: const Color(0x11000000),
-            border: Border.all(color: gold, width: active ? 3 : 1.5),
+        if (vacant) ...[
+          Container(
+            key: ValueKey('betting-spot-$label'),
+            width: 46, height: 46,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0x11000000),
+              border: Border.all(color: gold, width: 1.5),
+            ),
           ),
-          child: active ? Icon(Icons.circle, color: gold, size: 10) : null,
-        ),
-        const SizedBox(height: 3),
+          const SizedBox(height: 3),
+        ],
         Text(label, textAlign: TextAlign.center,
           style: TextStyle(color: gold, fontSize: 12,
-            fontWeight: FontWeight.bold)),
+            fontWeight: FontWeight.bold,
+            decoration: active ? TextDecoration.underline : null)),
         Text(kind, textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 10)),
       ]),
