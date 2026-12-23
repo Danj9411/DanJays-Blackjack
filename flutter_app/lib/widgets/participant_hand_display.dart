@@ -9,11 +9,14 @@ import 'hand_total_label.dart';
 /// Results are shown only when the public projection has settled them.
 class ParticipantHandDisplay extends StatelessWidget {
   const ParticipantHandDisplay({super.key, required this.hand, this.handNumber,
-    this.collapsed = false});
+    this.collapsed = false, this.compactMulti = false});
 
   final HandView hand;
   final int? handNumber;
   final bool collapsed;
+  /// Multiple public hands share one narrow overlapping stack group.
+  /// Their combined financial result is displayed by the parent seat.
+  final bool compactMulti;
 
   static String money(int units) => '\$${(units / 4).toStringAsFixed(2)}';
 
@@ -21,7 +24,7 @@ class ParticipantHandDisplay extends StatelessWidget {
   Widget build(BuildContext context) {
     final gold = CasinoPalette.classicGreen.accent;
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      if (handNumber != null)
+      if (handNumber != null && !compactMulti)
         Text('Hand $handNumber', style: TextStyle(color: gold, fontSize: 11)),
       if (hand.total != null)
         Text(handTotalLabel(hand),
@@ -29,17 +32,19 @@ class ParticipantHandDisplay extends StatelessWidget {
           style: TextStyle(color: gold, fontSize: 12)),
       BlackjackCardRow(key: ValueKey('participant-cards-${hand.handId}'),
         cards: hand.cards, compact: true,
-        collapsed: collapsed || hand.settledOutcome != null),
-      if (hand.wagerUnits != null)
+        collapsed: collapsed || compactMulti || hand.settledOutcome != null),
+      if (hand.wagerUnits != null && !compactMulti)
         Text('Bet: ${money(hand.wagerUnits!)}',
           key: ValueKey('participant-bet-${hand.handId}'),
           style: TextStyle(color: gold, fontSize: 12)),
-      if (hand.settledOutcome != null && hand.netResultUnits != null)
-        HandResultLabel(outcome: hand.settledOutcome!, netUnits: hand.netResultUnits!)
-      else if (hand.surrendered)
-        const Text('Surrendered')
-      else if (hand.doubled)
-        const Text('Doubled down'),
+      if (!compactMulti) ...[
+        if (hand.settledOutcome != null && hand.netResultUnits != null)
+          HandResultLabel(outcome: hand.settledOutcome!, netUnits: hand.netResultUnits!)
+        else if (hand.surrendered)
+          const Text('Surrendered')
+        else if (hand.doubled)
+          const Text('Doubled down'),
+      ],
     ]);
   }
 }
