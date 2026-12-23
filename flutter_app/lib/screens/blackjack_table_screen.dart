@@ -69,17 +69,19 @@ class BlackjackTableScreen extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.start,
         spacing: 8, runSpacing: 8,
         children: [for (var i = 0; i < hands.length; i++)
-          Container(key: ValueKey('hand-${hands[i].handId}'),
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(border: Border.all(
-              color: activeHandId == hands[i].handId ? gold : const Color(0x55777777),
-              width: activeHandId == hands[i].handId ? 3 : 1),
-              borderRadius: BorderRadius.circular(10)),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text('Hand ${i + 1}${hands[i].wagerUnits == null ? '' : ' ${money(hands[i].wagerUnits!)}'}${activeHandId == hands[i].handId ? ' - YOUR TURN' : ''}',
-                style: TextStyle(color: gold)),
-              const SizedBox(height: 6),
-              BlackjackCardRow(cards: hands[i].cards, compact: true),
+          Column(key: ValueKey('hand-${hands[i].handId}'),
+            mainAxisSize: MainAxisSize.min, children: [
+              Text('Hand ${i + 1}${hands[i].wagerUnits == null ? '' : ' ${money(hands[i].wagerUnits!)}'}',
+                style: TextStyle(color: gold,
+                  fontWeight: activeHandId == hands[i].handId
+                    ? FontWeight.bold : FontWeight.normal)),
+              const SizedBox(height: 2),
+              DecoratedBox(
+                decoration: BoxDecoration(border: Border(
+                  bottom: BorderSide(
+                    color: activeHandId == hands[i].handId
+                      ? gold : const Color(0x00000000), width: 2))),
+                child: BlackjackCardRow(cards: hands[i].cards, compact: true)),
               if (hands[i].total != null)
                 Text(handTotalLabel(hands[i]),
                   key: ValueKey('hand-total-${hands[i].handId}'),
@@ -92,7 +94,6 @@ class BlackjackTableScreen extends StatelessWidget {
               else if (hands[i].doubled)
                 const Text('Doubled down'),
             ]),
-          ),
         ],
       ),
     );
