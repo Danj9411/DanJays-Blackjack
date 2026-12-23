@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 
 import 'local_table_settings.dart';
@@ -18,14 +20,19 @@ class LocalGameSession {
   final Map<String, int> aiSeatPositions = {aiId: 3};
   final Map<String, String> aiNames = {};
   final Map<String, AiBettingProfile> aiBettingProfiles = {};
-  final AiNamePool _namePool = AiNamePool(const [
-    'Ace', 'Maverick', 'Lucky', 'River', 'Sage', 'Jinx',
-    'Chip', 'Rook', 'Blaze', 'Nova', 'Scout', 'Indigo',
-  ]);
+  final Map<String, AiPersonality> aiPersonalities = {};
+  final Map<String, AiPersonalityBets> _personalityBets = {};
+  final Set<String> _customBetting = {};
+  final Random _random = Random();
+  final AiNamePool _namePool = AiNamePool(originalAiNames);
   int _nextBotNumber = 2;
 
   void _registerAi(String id) {
-    _bots[id] = AiPlayerController(session, id);
+    final personality = AiPersonality.values[_random.nextInt(AiPersonality.values.length)];
+    aiPersonalities[id] = personality;
+    _personalityBets[id] = AiPersonalityBets(personality);
+    _bots[id] = AiPlayerController(session, id,
+      policy: PersonalityAiDecisionPolicy(personality));
     aiNames[id] = _namePool.next('AI ${id.substring(3)}');
     aiBettingProfiles[id] = const AiBettingProfile();
   }
@@ -58,6 +65,22 @@ class LocalGameSession {
       session.submittedBets.isEmpty && session.submittedSideBets.isEmpty &&
       session.readyPlayers.isEmpty;
 
+  void configureAiPersonality(String id, AiPersonality personality) {
+    if (!_bots.containsKey(id)) {
+      throw ArgumentError.value(id, 'id', 'Not a seated AI');
+    }
+    if (!canManageSeats) {
+      throw StateError('AI personality can only change before wagers are submitted');
+    }
+    aiPersonalities[id] = personality;
+    _personalityBets[id] = AiPersonalityBets(personality);
+    _bots[id] = AiPlayerController(session, id,
+      policy: PersonalityAiDecisionPolicy(personality));
+    // A newly selected preset controls betting until explicitly overridden.
+    _customBetting.remove(id);
+    aiBettingProfiles[id] = const AiBettingProfile();
+  }
+
   void configureAiBetting(String id, {required int mainBetMultiplier,
       required bool placeSideBet}) {
     if (!_bots.containsKey(id)) {
@@ -71,10 +94,11 @@ class LocalGameSession {
     }
     aiBettingProfiles[id] = AiBettingProfile(
       mainBetMultiplier: mainBetMultiplier, placeSideBet: placeSideBet);
+    _customBetting.add(id);
   }
 
-  /// Remove an AI only at a clean betting boundary. The AI receives its
-  /// ordinary pot share through the pool's existing color-up operation.
+  /// Only remove bots at a clean betting boundary; color-up is handled by
+  /// the existing pool ledger, never by the AI personality code.
   void removeAi(String id) {
     if (!_bots.containsKey(id)) {
       throw ArgumentError.value(id, 'id', 'Not a seated AI');
@@ -95,6 +119,9 @@ class LocalGameSession {
     aiSeatPositions.remove(id);
     aiNames.remove(id);
     aiBettingProfiles.remove(id);
+    aiPersonalities.remove(id);
+    _personalityBets.remove(id);
+    _customBetting.remove(id);
     session.openBetting(participants);
   }
 
@@ -143,16 +170,39 @@ class LocalGameSession {
         (maximumBetUnits != null && units > maximumBetUnits!)) {
       throw ArgumentError.value(units, 'units', 'Invalid chip increment, maximum or unaffordable wager');
     }
-    session.submitBet(playerId, units);
+    // Prepare all bot bets first so an unaffordable AI cannot cause a partial
+    // submission of human or other bot wagers.
+    final plans = <String, (int, int?)>{};
     for (final id in _bots.keys) {
-      final profile = aiBettingProfiles[id]!;
       final bankroll = session.pool.members.singleWhere((m) => m.id == id).balanceUnits;
-      final main = profile.mainWager(minimumBetUnits, bankroll,
+      final int main;
+      final int? side;
+      if (_customBetting.contains(id)) {
+        final profile = aiBettingProfiles[id]!;
+        main = profile.mainWager(minimumBetUnits, bankroll,
           maximumUnits: maximumBetUnits);
-      session.submitBet(id, main);
-      final side = profile.sideWager(minimumBetUnits, bankroll - main);
-      if (side != null) session.submitSideBet(id, side);
-      session.markReady(id);
+        side = profile.sideWager(minimumBetUnits, bankroll - main);
+      } else {
+        final personality = _personalityBets[id]!;
+        main = personality.mainWager(minimumBetUnits, maximumBetUnits, bankroll);
+        side = personality.sideWager(minimumBetUnits, maximumBetUnits,
+          bankroll - main);
+      }
+      if (main < minimumBetUnits || main > bankroll ||
+          (maximumBetUnits != null && main > maximumBetUnits!) ||
+          (side != null && (side < minimumBetUnits ||
+              side > bankroll - main ||
+              (maximumBetUnits != null && side > maximumBetUnits!)))) {
+        throw StateError('AI wager failed affordability or table-limit validation');
+      }
+      plans[id] = (main, side);
+    }
+    session.submitBet(playerId, units);
+    for (final entry in plans.entries) {
+      session.submitBet(entry.key, entry.value.$1);
+      final side = entry.value.$2;
+      if (side != null) session.submitSideBet(entry.key, side);
+      session.markReady(entry.key);
     }
     session.markReady(playerId);
     advanceBot();
