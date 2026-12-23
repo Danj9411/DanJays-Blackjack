@@ -89,7 +89,12 @@ class BlackjackTableScreen extends StatelessWidget {
                       bottom: BorderSide(
                         color: activeHandId == hands[i].handId
                           ? gold : const Color(0x00000000), width: 2))),
-                    child: BlackjackCardRow(cards: hands[i].cards, compact: true)),
+                    child: BlackjackCardRow(
+                      key: ValueKey('cards-${hands[i].handId}'),
+                      cards: hands[i].cards,
+                      compact: true,
+                      collapsed: hands.length > 1 &&
+                          activeHandId != hands[i].handId)),
                   if (hands[i].wagerUnits != null)
                     Text('Bet: ${money(hands[i].wagerUnits!)}',
                       key: ValueKey('hand-bet-${hands[i].handId}'),
