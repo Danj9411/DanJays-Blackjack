@@ -131,7 +131,8 @@ class BlackjackTableScreen extends StatelessWidget {
               ? 'Your Bankroll: Not started'
               : 'Your Bankroll: ${money(snapshot.viewerBalanceUnits)}',
             key: const ValueKey('player-bankroll'),
-            style: TextStyle(color: gold, fontWeight: FontWeight.bold))))]),
+            style: TextStyle(color: gold, fontSize: 20,
+              fontWeight: FontWeight.bold))))]),
       body: SafeArea(child: SingleChildScrollView(
         key: const ValueKey('table-scroll-region'),
         padding: EdgeInsets.all(layout.contentPadding),

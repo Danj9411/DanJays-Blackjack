@@ -82,7 +82,14 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
         affordableUnits: game.affordableBetUnits,
         maximumUnits: game.maximumBetUnits);
     if (next == null) {
-      setState(() => _error = 'That chip would exceed your bankroll or table maximum.');
+      final proposed = _betUnits + chipUnits;
+      final maximum = game.maximumBetUnits;
+      final message = maximum != null && proposed > maximum
+          ? 'Table maximum is ${BlackjackTableScreen.money(maximum)}.'
+          : proposed > game.affordableBetUnits
+              ? 'Not enough bankroll for that chip. Available: ${BlackjackTableScreen.money(game.affordableBetUnits)}.'
+              : 'Unable to add that chip.';
+      setState(() => _error = message);
       return;
     }
     _setBet(next);
@@ -94,7 +101,10 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     final game = widget.game;
     if (previous > game.affordableBetUnits ||
         (game.maximumBetUnits != null && previous > game.maximumBetUnits!)) {
-      setState(() => _error = 'Your previous bet is no longer affordable or within table limits.');
+      final maximum = game.maximumBetUnits;
+      setState(() => _error = maximum != null && previous > maximum
+          ? 'Table maximum is ${BlackjackTableScreen.money(maximum)}.'
+          : 'Not enough bankroll to repeat that bet.');
       return;
     }
     _setBet(previous);
