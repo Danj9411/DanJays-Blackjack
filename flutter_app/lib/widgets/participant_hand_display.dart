@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/casino_theme.dart';
 import 'blackjack_card_row.dart';
 import 'hand_result_label.dart';
+import 'hand_total_label.dart';
 
 /// Compact public information for any non-local player's hand.
 /// Results are shown only when the public projection has settled them.
@@ -21,7 +22,7 @@ class ParticipantHandDisplay extends StatelessWidget {
       if (handNumber != null)
         Text('Hand $handNumber', style: TextStyle(color: gold, fontSize: 11)),
       if (hand.total != null)
-        Text('Total: ${hand.total}${hand.isSoft ? ' (soft)' : ''}',
+        Text(handTotalLabel(hand),
           key: ValueKey('participant-total-${hand.handId}'),
           style: TextStyle(color: gold, fontSize: 12)),
       BlackjackCardRow(cards: hand.cards, compact: true),
