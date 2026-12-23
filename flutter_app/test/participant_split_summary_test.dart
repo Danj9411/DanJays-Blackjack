@@ -6,10 +6,16 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('four settled AI split hands fit narrow fan and share net', (tester) async {
+    const cardsByHand = [
+      [CardFace(Rank.eight, Suit.hearts), CardFace(Rank.three, Suit.spades)],
+      [CardFace(Rank.eight, Suit.hearts), CardFace(Rank.four, Suit.spades)],
+      [CardFace(Rank.eight, Suit.hearts), CardFace(Rank.five, Suit.spades)],
+      [CardFace(Rank.eight, Suit.hearts), CardFace(Rank.six, Suit.spades)],
+    ];
     final hands = List.generate(4, (i) => HandView('ai-h$i',
-      const [CardFace(Rank.eight, Suit.hearts), CardFace(Rank.three, Suit.spades)],
+      cardsByHand[i],
       finished: true, surrendered: false, doubled: false,
-      total: 11, wagerUnits: 5,
+      total: 11 + i, wagerUnits: 5,
       settledOutcome: i.isEven ? WagerOutcome.win : WagerOutcome.loss,
       netResultUnits: i.isEven ? 5 : -5));
     final view = TableView(
@@ -34,9 +40,11 @@ void main() {
     expect(stack.children.map((child) => (child as Positioned).left),
       [0, 32, 64, 96]);
     for (var i = 0; i < 4; i++) {
+      expect(find.text('${11 + i}'), findsOneWidget);
       expect(tester.widget<BlackjackCardRow>(find.byKey(
         ValueKey('participant-cards-ai-h$i'))).collapsed, isTrue);
     }
+    expect(find.textContaining('Total:'), findsNothing);
     expect(find.text('\$0.00'), findsOneWidget);
     expect(find.byKey(const ValueKey('participant-combined-net-ai')), findsOneWidget);
     expect(find.byKey(const ValueKey('settled-hand-result')), findsNothing);

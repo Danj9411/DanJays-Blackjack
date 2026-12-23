@@ -32,6 +32,8 @@ void main() {
     final total = find.byKey(const ValueKey('hand-total-you-h1'));
     final bet = find.byKey(const ValueKey('hand-bet-you-h1'));
     expect(total, findsOneWidget);
+    expect(find.text('Total: 18'), findsOneWidget);
+    expect(find.text('18'), findsNothing);
     expect(bet, findsOneWidget);
     expect(tester.getTopLeft(total).dy, lessThan(tester.getTopLeft(bet).dy));
     expect(find.text('\$1.25'), findsOneWidget);
