@@ -115,20 +115,28 @@ class CrescentSeating extends StatelessWidget {
       final seats = <Widget>[
         for (var position = 1; position <= 7; position++)
           assigned[position] == null
-              ? GestureDetector(
-                  key: ValueKey('empty-seat-action-$position'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onEmptySeatTap == null ? null : () => onEmptySeatTap!(position),
-                  child: CasinoSeat(label: 'Seat $position', kind: 'Empty', width: 64),
-                )
+              ? compact
+                  ? GestureDetector(
+                      key: ValueKey('empty-seat-action-$position'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onEmptySeatTap == null ? null : () => onEmptySeatTap!(position),
+                      child: CasinoSeat(label: 'Seat $position', kind: 'Empty', width: 64))
+                  : _DesktopSeatAction(
+                      actionKey: ValueKey('empty-seat-action-$position'),
+                      onTap: onEmptySeatTap == null ? null : () => onEmptySeatTap!(position),
+                      child: CasinoSeat(label: 'Seat $position', kind: 'Empty', width: 64))
               : position == localSeatPosition || onOccupiedSeatTap == null
                   ? assigned[position]!
-                  : GestureDetector(
-                      key: ValueKey('occupied-seat-action-$position'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onOccupiedSeatTap!(position),
-                      child: assigned[position]!,
-                    ),
+                  : compact
+                      ? GestureDetector(
+                          key: ValueKey('occupied-seat-action-$position'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => onOccupiedSeatTap!(position),
+                          child: assigned[position]!)
+                      : _DesktopSeatAction(
+                          actionKey: ValueKey('occupied-seat-action-$position'),
+                          onTap: () => onOccupiedSeatTap!(position),
+                          child: assigned[position]!),
       ];
       if (compact) {
         final occupied = <Widget>[
@@ -193,4 +201,27 @@ class CrescentSeating extends StatelessWidget {
       );
     });
   }
+}
+
+/// Keeps the full 180x180 seat artwork stationary, but limits its desktop
+/// hit target to an 80x32 rectangle over the seat label.
+class _DesktopSeatAction extends StatelessWidget {
+  const _DesktopSeatAction({required this.child, required this.actionKey, this.onTap});
+  final Widget child;
+  final Key actionKey;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 180, height: 180,
+    child: Stack(children: [
+      IgnorePointer(child: child),
+      Positioned(bottom: 0, left: 50, width: 80, height: 32,
+        child: GestureDetector(
+          key: actionKey,
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: const SizedBox.expand())),
+    ]),
+  );
 }
