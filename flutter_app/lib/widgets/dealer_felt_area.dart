@@ -39,21 +39,22 @@ class DealerFeltArea extends StatelessWidget {
     return SizedBox(
       key: const ValueKey('dealer-felt-area'),
       height: fixedHeight,
-      child: Stack(alignment: Alignment.topCenter, children: [
-        Column(mainAxisSize: MainAxisSize.min, children: [
-          const DealerChipTray(),
-          const SizedBox(height: 6),
-          Text('Dealer', style: TextStyle(color: gold, fontSize: 14)),
-          const SizedBox(height: 4),
-          SizedBox(height: BlackjackCardWidget.compactHeight, width: 260,
-            child: FittedBox(fit: BoxFit.scaleDown,
-              alignment: Alignment.topCenter, child: cardRow)),
-        ]),
-        if (finalTotal != null)
-          Positioned(right: 8, bottom: 0,
-            child: Text('Dealer total: $finalTotal${finalSoft ? ' (soft)' : ''}',
-              key: const ValueKey('dealer-final-total'),
-              style: TextStyle(color: gold, fontWeight: FontWeight.bold))),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const DealerChipTray(),
+        const SizedBox(height: 6),
+        Text('Dealer', style: TextStyle(color: gold, fontSize: 14)),
+        const SizedBox(height: 4),
+        SizedBox(height: BlackjackCardWidget.compactHeight, width: 260,
+          child: FittedBox(fit: BoxFit.scaleDown,
+            alignment: Alignment.topCenter, child: cardRow)),
+        // Dedicated, phase-independent footer: never overlays the card fan.
+        SizedBox(height: 20,
+          child: Center(child: finalTotal == null
+            ? const SizedBox.shrink()
+            : Text('Dealer total: $finalTotal${finalSoft ? ' (soft)' : ''}',
+                key: const ValueKey('dealer-final-total'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: gold, fontWeight: FontWeight.bold)))),
       ]),
     );
   }
