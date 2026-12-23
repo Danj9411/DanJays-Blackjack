@@ -8,10 +8,12 @@ import 'hand_total_label.dart';
 /// Compact public information for any non-local player's hand.
 /// Results are shown only when the public projection has settled them.
 class ParticipantHandDisplay extends StatelessWidget {
-  const ParticipantHandDisplay({super.key, required this.hand, this.handNumber});
+  const ParticipantHandDisplay({super.key, required this.hand, this.handNumber,
+    this.collapsed = false});
 
   final HandView hand;
   final int? handNumber;
+  final bool collapsed;
 
   static String money(int units) => '\$${(units / 4).toStringAsFixed(2)}';
 
@@ -25,7 +27,8 @@ class ParticipantHandDisplay extends StatelessWidget {
         Text(handTotalLabel(hand),
           key: ValueKey('participant-total-${hand.handId}'),
           style: TextStyle(color: gold, fontSize: 12)),
-      BlackjackCardRow(cards: hand.cards, compact: true),
+      BlackjackCardRow(key: ValueKey('participant-cards-${hand.handId}'),
+        cards: hand.cards, compact: true, collapsed: collapsed),
       if (hand.wagerUnits != null)
         Text('Bet: ${money(hand.wagerUnits!)}',
           key: ValueKey('participant-bet-${hand.handId}'),
