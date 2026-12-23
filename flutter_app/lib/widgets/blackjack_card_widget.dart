@@ -15,6 +15,10 @@ class BlackjackCardWidget extends StatelessWidget {
   final bool faceDown;
   final bool compact;
 
+  static const double compactWidth = 64;
+  static const double compactHeight = 92;
+  static const double cornerRadius = 3;
+
   static String rankLabel(Rank rank) => switch (rank) {
         Rank.two => '2', Rank.three => '3', Rank.four => '4',
         Rank.five => '5', Rank.six => '6', Rank.seven => '7',
@@ -64,11 +68,14 @@ class BlackjackCardWidget extends StatelessWidget {
       label: label,
       child: ExcludeSemantics(
         child: SizedBox(
-          width: compact ? 56 : 76,
-          height: compact ? 80 : 108,
+          width: compact ? compactWidth : 76,
+          height: compact ? compactHeight : 108,
           child: deck.PlayingCardView(
             card: renderedCard,
             showBack: faceDown,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(cornerRadius),
+            ),
           ),
         ),
       ),

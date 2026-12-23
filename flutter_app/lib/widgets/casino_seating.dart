@@ -29,9 +29,9 @@ class CasinoSeat extends StatelessWidget {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (child != null) ...[
           if (uniform)
-            // Bound BOTH axes. A long hand must scale inside its card area,
-            // not push the betting circle outside the fixed 180px seat.
-            SizedBox(width: 180, height: 88,
+            // Give the hand artwork room without changing seat anchors.
+            // Long and split hands still scale down within a fixed footprint.
+            SizedBox(width: 180, height: 100,
               child: FittedBox(fit: BoxFit.scaleDown, child: child!))
           else
             child!,

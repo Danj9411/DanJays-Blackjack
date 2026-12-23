@@ -18,15 +18,14 @@ class BlackjackCardRow extends StatelessWidget {
     }
     final count = cards.length + hiddenCount;
     if (compact) {
-      // Each successive card moves slightly right and substantially UP
-      // toward the dealer. The first card stays nearest the betting circle.
-      // The fan grows vertically rather than consuming split-hand width.
-      const stepX = 18.0;
-      const stepY = 20.0;
+      // Overlap toward the dealer, not across adjacent split-hand positions.
+      // The compact fan uses the same dimensions as the card renderer.
+      const stepX = 20.0;
+      const stepY = 17.0;
       return SizedBox(
         key: const ValueKey('compact-card-fan'),
-        width: 56 + (count - 1) * stepX,
-        height: 80 + (count - 1) * stepY,
+        width: BlackjackCardWidget.compactWidth + (count - 1) * stepX,
+        height: BlackjackCardWidget.compactHeight + (count - 1) * stepY,
         child: Stack(children: [
           for (var index = 0; index < cards.length; index++)
             Positioned(left: index * stepX,

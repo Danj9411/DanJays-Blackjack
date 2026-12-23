@@ -37,12 +37,17 @@ void main() {
     expect(BlackjackCardWidget.deckSuit(Suit.hearts), deck.Suit.hearts);
   });
 
-  testWidgets('compact ten of spades uses the standard deck renderer', (tester) async {
+  testWidgets('compact cards are larger and have restrained corners', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(
       body: BlackjackCardWidget.face(CardFace(Rank.ten, Suit.spades), compact: true),
     )));
     expect(find.bySemanticsLabel('ten of spades'), findsOneWidget);
-    expect(find.byType(deck.PlayingCardView), findsOneWidget);
+    final view = tester.widget<deck.PlayingCardView>(find.byType(deck.PlayingCardView));
+    expect(view.shape, isA<RoundedRectangleBorder>());
+    final shape = view.shape! as RoundedRectangleBorder;
+    expect(shape.borderRadius, BorderRadius.circular(3));
+    expect(BlackjackCardWidget.compactWidth, 64);
+    expect(BlackjackCardWidget.compactHeight, 92);
     expect(tester.takeException(), isNull);
   });
 }
