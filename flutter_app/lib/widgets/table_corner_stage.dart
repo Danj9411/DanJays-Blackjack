@@ -8,7 +8,9 @@ class TableCornerStage extends StatelessWidget {
   final CrescentSeating seating;
   final Widget? controls;
 
-  static const double recoveredTopSpace = 40;
+  // The dealer uses only the center of the felt. The outer seats may rise
+  // alongside that central area without moving relative to one another.
+  static const double recoveredTopSpace = 105;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, limits) {
