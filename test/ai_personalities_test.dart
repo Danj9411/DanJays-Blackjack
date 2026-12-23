@@ -4,13 +4,14 @@ import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('original name catalog has 70 unique names and excludes Jun family', () {
-    expect(originalAiNames.length, 70);
-    expect(originalAiNames.toSet().length, 70);
+  test('original name catalog has 69 unique names and excludes Jun and Junoa', () {
+    expect(originalAiNames.length, 69);
+    expect(originalAiNames.toSet().length, 69);
     expect(originalAiNames, containsAll(['Darnel', 'Joolya', 'Arakai',
       'Sammich', 'Gabelisk', 'Shelz', 'Krysalis']));
     expect(originalAiNames, isNot(contains('Jyn')));
     expect(originalAiNames, isNot(contains('Junari')));
+    expect(originalAiNames, isNot(contains('Junoa')));
   });
 
   test('all personalities keep main and side bets affordable and capped', () {
