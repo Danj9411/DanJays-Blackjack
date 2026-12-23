@@ -49,12 +49,12 @@ class CasinoSeat extends StatelessWidget {
           alignment: Alignment.topCenter, children: [
           if (child != null)
             Positioned(top: 0, left: 0, right: 0, height: 130,
-              // Keep the seat and name anchored while the card content grows
-              // upward and outward. Unlike FittedBox this never shrinks cards.
+              // Keep the seat and name anchored while card content grows
+              // upward and outward. A taller cap supports four split hands.
               child: OverflowBox(
                 alignment: Alignment.bottomCenter,
                 minWidth: 0, maxWidth: 360,
-                minHeight: 0, maxHeight: 320,
+                minHeight: 0, maxHeight: 600,
                 child: child!,
               )),
           if (vacant)
