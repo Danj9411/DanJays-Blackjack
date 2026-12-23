@@ -11,12 +11,10 @@ class LocalTableSettings {
     this.decks = 4,
     this.dealerHitsSoft17 = false,
     this.sideBetsEnabled = false,
-    int? sideMinimumBetUnits,
-    int? sideMaximumBetUnits = -1,
+    this._sideMinimumBetUnits,
+    this._sideMaximumBetUnits = -1,
   }) : maximumBetUnits = maximumBetUnits == -1
-          ? minimumBetUnits * 5 : maximumBetUnits,
-       _sideMinimumBetUnits = sideMinimumBetUnits,
-       _sideMaximumBetUnits = sideMaximumBetUnits;
+          ? minimumBetUnits * 5 : maximumBetUnits;
 
   final int minimumBetUnits;
   /// Null explicitly means no maximum; omitted means five times minimum.
