@@ -39,8 +39,8 @@ void main() {
     expect(b.dx, greaterThan(a.dx));
     expect((a.dy - b.dy).abs(), lessThan(2));
 
-    // Active hand is now identified by bold text and a gold underline,
-    // not a wide 'YOUR TURN' label that shrinks the playing cards.
+    // Active hand uses bold text and a gold underline rather than the
+    // oversized 'YOUR TURN' label that previously shrank the cards.
     final firstLabel = tester.widget<Text>(find.descendant(
       of: find.byKey(const ValueKey('hand-hand-a')),
       matching: find.text('Hand 1')));
@@ -57,7 +57,7 @@ void main() {
       matching: find.byType(DecoratedBox)).first);
     final activeBorder = (activeUnderline.decoration as BoxDecoration).border! as Border;
     final inactiveBorder = (inactiveUnderline.decoration as BoxDecoration).border! as Border;
-    expect(activeBorder.bottom.color.alpha, greaterThan(0));
-    expect(inactiveBorder.bottom.color.alpha, 0);
+    expect(activeBorder.bottom.color.a, greaterThan(0));
+    expect(inactiveBorder.bottom.color.a, 0);
   });
 }
