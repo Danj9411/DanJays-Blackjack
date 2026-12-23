@@ -9,8 +9,9 @@ const _fundingCards = [
   CardFace(Rank.two, Suit.hearts),
 ];
 
-HandView _fundingHand(String id, {bool finished = true,
-    WagerOutcome? outcome, int? netUnits}) => HandView(id, _fundingCards,
+HandView _fundingHand(String id, {List<CardFace> cards = _fundingCards,
+    bool finished = true,
+    WagerOutcome? outcome, int? netUnits}) => HandView(id, cards,
   finished: finished, surrendered: false, doubled: false,
   total: 13, wagerUnits: 5, settledOutcome: outcome, netResultUnits: netUnits);
 
@@ -128,9 +129,25 @@ void main() {
 
   testWidgets('funding collapse preserves split-hand geometry', (tester) async {
     final view = _fundingView(seats: [
-      SeatView('you', [_fundingHand('you-h1'), _fundingHand('you-h2')]),
+      SeatView('you', [
+        _fundingHand('you-h1'),
+        _fundingHand('you-h2', cards: [
+          ..._fundingCards,
+          const CardFace(Rank.three, Suit.clubs),
+          const CardFace(Rank.four, Suit.diamonds),
+        ]),
+      ]),
       SeatView('ai', [
-        _fundingHand('ai-h1'), _fundingHand('ai-h2'), _fundingHand('ai-h3'),
+        _fundingHand('ai-h1'),
+        _fundingHand('ai-h2', cards: [
+          ..._fundingCards,
+          const CardFace(Rank.three, Suit.clubs),
+        ]),
+        _fundingHand('ai-h3', cards: [
+          ..._fundingCards,
+          const CardFace(Rank.three, Suit.clubs),
+          const CardFace(Rank.four, Suit.diamonds),
+        ]),
       ]),
     ]);
     await _pumpTable(tester, view, activeHandId: 'you-h1');
@@ -142,12 +159,26 @@ void main() {
       of: find.byKey(const ValueKey('hand-you-h1')),
       matching: find.byType(Wrap)).first);
     expect(handWrap.spacing, 1);
+    expect(handWrap.crossAxisAlignment, WrapCrossAlignment.end);
+    expect(tester.getBottomLeft(
+      find.byKey(const ValueKey('cards-you-h1'))).dy,
+      closeTo(tester.getBottomLeft(
+        find.byKey(const ValueKey('cards-you-h2'))).dy, 1));
     final fan = find.byKey(const ValueKey('participant-stack-fan-ai'));
     expect(tester.getSize(fan).width, 128);
     final stack = tester.widget<Stack>(find.descendant(
       of: fan, matching: find.byType(Stack)).first);
-    expect(stack.children.map((child) => (child as Positioned).left),
+    final positioned = stack.children.cast<Positioned>().toList();
+    expect(positioned.map((child) => child.left),
       [0, 32, 64]);
+    expect(positioned.map((child) => child.bottom), [0, 0, 0]);
+    expect(positioned.map((child) => child.top), [null, null, null]);
+    for (final id in const ['ai-h1', 'ai-h2', 'ai-h3']) {
+      expect(tester.getBottomLeft(
+        find.byKey(ValueKey('participant-cards-$id'))).dy,
+        closeTo(tester.getBottomLeft(fan).dy, 1));
+    }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('all cards stay collapsed in the next-round phase', (tester) async {

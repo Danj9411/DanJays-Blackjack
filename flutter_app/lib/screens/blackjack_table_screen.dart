@@ -98,7 +98,7 @@ class BlackjackTableScreen extends StatelessWidget {
         mainAxisSize: MainAxisSize.min, children: [
           Wrap(
             alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.start,
+            crossAxisAlignment: WrapCrossAlignment.end,
             spacing: hands.length > 1 ? 1 : 8, runSpacing: 8,
             children: [for (var i = 0; i < hands.length; i++)
               Column(key: ValueKey('hand-${hands[i].handId}'),
@@ -191,7 +191,7 @@ class BlackjackTableScreen extends StatelessWidget {
                       height: tallest.toDouble(),
                       child: Stack(clipBehavior: Clip.none, children: [
                         for (var handIndex = 0; handIndex < participantHands.length; handIndex++)
-                          Positioned(left: handIndex * 32.0, top: 0,
+                          Positioned(left: handIndex * 32.0, bottom: 0,
                             child: ParticipantHandDisplay(
                               hand: participantHands[handIndex], compactMulti: true)),
                       ]),
