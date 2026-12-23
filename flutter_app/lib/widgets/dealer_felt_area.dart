@@ -41,13 +41,13 @@ class DealerFeltArea extends StatelessWidget {
       height: fixedHeight,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         const DealerChipTray(),
-        const SizedBox(height: 6),
+        const SizedBox(height: 3),
         Text('Dealer', style: TextStyle(color: gold, fontSize: 14)),
         const SizedBox(height: 4),
         SizedBox(height: BlackjackCardWidget.compactHeight, width: 260,
           child: FittedBox(fit: BoxFit.scaleDown,
             alignment: Alignment.topCenter, child: cardRow)),
-        // Dedicated, phase-independent footer: never overlays the card fan.
+        // Reserved footer stays centered and does not affect phase geometry.
         SizedBox(height: 20,
           child: Center(child: finalTotal == null
             ? const SizedBox.shrink()

@@ -15,7 +15,7 @@ class DealerChipTray extends StatelessWidget {
       label: 'Dealer chip tray, decorative',
       child: Container(
         key: const ValueKey('dealer-chip-tray'),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
         decoration: BoxDecoration(
           color: const Color(0xFF25302C),
           borderRadius: BorderRadius.circular(8),
