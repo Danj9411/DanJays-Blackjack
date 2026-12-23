@@ -20,6 +20,7 @@ class HandView {
   final bool finished;
   final bool surrendered;
   final bool doubled;
+  final bool isNatural;
   final int? wagerUnits;
   final WagerOutcome? settledOutcome;
   final int? netResultUnits;
@@ -27,7 +28,8 @@ class HandView {
   final bool isSoft;
   const HandView(this.handId, this.cards,
       {required this.finished, required this.surrendered,
-      required this.doubled, this.wagerUnits, this.settledOutcome,
+      required this.doubled, this.isNatural = false,
+      this.wagerUnits, this.settledOutcome,
       this.netResultUnits, this.total, this.isSoft = false});
 }
 
@@ -140,6 +142,7 @@ class TableProjection {
                     finished: seat.hands[i].finished,
                     surrendered: seat.hands[i].surrendered,
                     doubled: seat.hands[i].doubled,
+                    isNatural: seat.hands[i].isNatural,
                     // All player cards and hand totals are public at the table.
                     total: seat.hands[i].value.total,
                     isSoft: seat.hands[i].value.isSoft,
