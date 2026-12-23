@@ -6,6 +6,7 @@ import '../widgets/blackjack_card_row.dart';
 import '../widgets/casino_seating.dart';
 import '../widgets/dealer_felt_area.dart';
 import '../widgets/hand_result_label.dart';
+import '../widgets/hand_total_label.dart';
 import '../widgets/participant_hand_display.dart';
 import '../widgets/table_corner_stage.dart';
 
@@ -78,7 +79,7 @@ class BlackjackTableScreen extends StatelessWidget {
               const SizedBox(height: 6),
               BlackjackCardRow(cards: hands[i].cards, compact: true),
               if (hands[i].total != null)
-                Text('Total: ${hands[i].total}${hands[i].isSoft ? ' (soft)' : ''}',
+                Text(handTotalLabel(hands[i]),
                   key: ValueKey('hand-total-${hands[i].handId}'),
                   style: TextStyle(color: gold)),
               if (hands[i].settledOutcome != null && hands[i].netResultUnits != null)
