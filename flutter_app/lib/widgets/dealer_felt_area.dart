@@ -14,7 +14,7 @@ class DealerFeltArea extends StatelessWidget {
   final int? finalTotal;
   final bool finalSoft;
 
-  static const double fixedHeight = 230;
+  static const double fixedHeight = 250;
 
   @override
   Widget build(BuildContext context) {
