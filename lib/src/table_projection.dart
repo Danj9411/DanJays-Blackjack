@@ -64,7 +64,8 @@ class TableView {
   final Set<PlayerAction> availableActions;
   final bool sideBetSettlementPending;
   final int contributionPerMemberUnits;
-  /// Empty until the entire round is settled and the dealer hole card revealed.
+  /// Side-bet results become visible after their own settlement, independently
+  /// of the main hand and without revealing the dealer's hole card.
   final Map<String, SideBetResultView> settledSideBets;
 
   const TableView({
@@ -119,8 +120,13 @@ class TableProjection {
             !funded.isSettlementPending && !funded.isSettled
         ? round!.allowedActions
         : <PlayerAction>{};
+    // Main-hand outcomes still wait for final settlement and dealer reveal.
     final canShowResults = funded?.isSettled == true &&
         session.phase == SessionPhase.roundSettled && hiddenCount == 0;
+    // Side bets use only the initial face-up cards and settle at the deal.
+    // If their own funding is pending, do not announce a payout yet.
+    final canShowSideResults = funded?.areSideBetsSettled == true &&
+        funded?.isSideBetSettlementPending == false;
     final outcomes = canShowResults ? round!.outcomes() : null;
     final finalDealerValue = canShowResults ? evaluateHand(round!.dealerCards) : null;
     return TableView(
@@ -171,7 +177,7 @@ class TableProjection {
       availableActions: Set.unmodifiable(actions),
       sideBetSettlementPending: funded?.isSideBetSettlementPending ?? false,
       contributionPerMemberUnits: funded?.settlementContributionPerMemberUnits ?? 0,
-      settledSideBets: Map.unmodifiable(canShowResults ? <String, SideBetResultView>{
+      settledSideBets: Map.unmodifiable(canShowSideResults ? <String, SideBetResultView>{
         for (final entry in funded!.sideStakes.entries)
           entry.key: SideBetResultView(entry.value, funded.sideBetWins[entry.key]!),
       } : <String, SideBetResultView>{}),
