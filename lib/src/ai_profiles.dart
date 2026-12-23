@@ -1,19 +1,22 @@
 import 'dart:math';
 
 /// Bot betting configuration, independent from its gameplay decision policy.
-/// Multipliers apply to the table minimum and are capped by available bankroll.
+/// Multipliers apply to the table minimum and are capped by available bankroll
+/// and, when supplied, the host's table maximum.
 class AiBettingProfile {
   final int mainBetMultiplier;
   final bool placeSideBet;
   const AiBettingProfile({this.mainBetMultiplier = 1, this.placeSideBet = false})
       : assert(mainBetMultiplier > 0);
 
-  int mainWager(int minimumUnits, int bankrollUnits) {
-    if (minimumUnits <= 0 || bankrollUnits < minimumUnits) {
+  int mainWager(int minimumUnits, int bankrollUnits, {int? maximumUnits}) {
+    if (minimumUnits <= 0 || bankrollUnits < minimumUnits ||
+        (maximumUnits != null && maximumUnits < minimumUnits)) {
       throw StateError('AI cannot afford the table minimum');
     }
     final desired = minimumUnits * mainBetMultiplier;
-    return desired <= bankrollUnits ? desired : minimumUnits;
+    final capped = maximumUnits == null ? desired : min(desired, maximumUnits);
+    return capped <= bankrollUnits ? capped : minimumUnits;
   }
 
   int? sideWager(int minimumUnits, int remainingUnits) =>
