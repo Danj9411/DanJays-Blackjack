@@ -1,0 +1,64 @@
+name: Windows friends preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package-windows:
+    runs-on: windows-2022
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Check Flutter environment
+        run: flutter doctor -v
+
+      - name: Install core dependencies
+        run: dart pub get
+
+      - name: Analyze and test core
+        run: |
+          dart analyze
+          dart test
+
+      - name: Install app dependencies
+        working-directory: flutter_app
+        run: flutter pub get
+
+      - name: Analyze and test app
+        working-directory: flutter_app
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Build Windows release
+        working-directory: flutter_app
+        run: flutter build windows --release
+
+      - name: Package complete Windows runner directory
+        shell: pwsh
+        run: |
+          $releaseDir = 'flutter_app/build/windows/x64/runner/Release'
+          if (-not (Test-Path "$releaseDir/danjays_blackjack_app.exe")) {
+            throw 'Expected Windows executable was not found.'
+          }
+          $zip = 'DanJays-Blackjack-Windows-Friends-Preview.zip'
+          Compress-Archive -Path "$releaseDir/*" -DestinationPath $zip -Force
+          if (-not (Test-Path $zip)) { throw 'ZIP creation failed.' }
+
+      - name: Upload downloadable preview ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: DanJays-Blackjack-Windows-Friends-Preview
+          path: DanJays-Blackjack-Windows-Friends-Preview.zip
+          if-no-files-found: error
+          retention-days: 14
