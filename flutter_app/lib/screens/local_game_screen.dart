@@ -121,7 +121,7 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
           ListTile(key: ValueKey('take-ai-seat-$aiId'),
             leading: const Icon(Icons.event_seat_outlined),
             title: const Text('Take This Seat'),
-            subtitle: const Text('Remove AI and move here'),
+            subtitle: const Text('Swap seats with this AI'),
             onTap: () => Navigator.pop(context, 'take')),
           ListTile(title: const Text('Cancel'),
             onTap: () => Navigator.pop(context)),
@@ -131,10 +131,14 @@ class _LocalGameScreenState extends State<LocalGameScreen> {
     if (!mounted || choice == null) return;
     if (choice == 'personality') {
       await _changeAiPersonality(aiId);
-    } else if (choice == 'remove' || choice == 'take') {
+    } else if (choice == 'remove') {
+      _run(() => game.removeAi(aiId));
+    } else if (choice == 'take') {
       _run(() {
-        game.removeAi(aiId);
-        if (choice == 'take') _localSeatPosition = position;
+        game.swapAiWithLocalSeat(aiId,
+          localSeatPosition: _localSeatPosition,
+          targetSeatPosition: position);
+        _localSeatPosition = position;
       });
     }
   }

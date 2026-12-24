@@ -126,6 +126,26 @@ class LocalGameSession {
     session.openBetting(participants);
   }
 
+  /// Move a seated AI into the local player's old seat without touching
+  /// participants, bankrolls, wagers, or personality settings.
+  void swapAiWithLocalSeat(String id, {
+    required int localSeatPosition,
+    required int targetSeatPosition,
+  }) {
+    if (!canManageSeats) {
+      throw StateError('Finish the current hand and clear bets before changing seats');
+    }
+    if (localSeatPosition < 1 || localSeatPosition > 7 ||
+        targetSeatPosition < 1 || targetSeatPosition > 7 ||
+        localSeatPosition == targetSeatPosition ||
+        aiSeatPositions[id] != targetSeatPosition ||
+        aiSeatPositions.containsValue(localSeatPosition)) {
+      throw ArgumentError.value(targetSeatPosition, 'targetSeatPosition',
+          'Invalid AI seat swap');
+    }
+    aiSeatPositions[id] = localSeatPosition;
+  }
+
   String addAiAtSeat(int position, {required int localSeatPosition}) {
     if (position < 1 || position > 7 || position == localSeatPosition ||
         aiSeatPositions.containsValue(position)) {
