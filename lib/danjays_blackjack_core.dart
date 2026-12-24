@@ -42,3 +42,4 @@ export 'src/lan_settlement_approval_gateway.dart';
 export 'src/lan_settlement_decision_gateway.dart';
 export 'src/ai_player.dart';
 export 'src/ai_profiles.dart';
+export 'src/ai_personalities.dart';

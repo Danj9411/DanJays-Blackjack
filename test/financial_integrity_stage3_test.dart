@@ -1,7 +1,19 @@
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
+import 'package:danjays_blackjack_core/src/side_bets.dart';
 import 'package:test/test.dart';
 
 PlayingCard c(int id, Rank rank) => PlayingCard(id, rank, Suit.clubs);
+
+class _FailingSideBetRule extends SideBetRule {
+  @override
+  String get id => 'forcedFailure';
+  @override
+  int get profitMultiplier => 1;
+  @override
+  bool wins(List<PlayingCard> playerOpeningCards, PlayingCard dealerUpcard) {
+    throw StateError('Simulated side-bet evaluation failure');
+  }
+}
 
 PoolLedger makePool() {
   final pool = PoolLedger(minimumBetUnits: 5);
@@ -26,8 +38,10 @@ void main() {
     final shoe = Shoe.ordered(cards);
     final seat = RoundSeat('p');
     final round = BlackjackRound(shoe, [seat]);
-    final funded = FundedRound(pool, round, {'p': 5});
-    // Natural player hand completes immediately; dealer needs a fifth card.
+    final funded = FundedRound(pool, round, {'p': 5},
+      sideStakes: {'p': 5}, sideBetRule: _FailingSideBetRule());
+    // Fail during side-bet evaluation after dealing, so the entire start
+    // transaction must restore the shoe, pool, hands and dealer.
     expect(() => funded.start(), throwsStateError);
     expect(pool.isBetting, isFalse);
     expect(pool.potUnits, beforePot);

@@ -18,6 +18,10 @@ class BlackjackSession {
   final Shoe shoe;
   final RulesConfig config;
   final DateTime Function() _clock;
+  /// Side wager limits are independent of main wagers. Defaults preserve
+  /// legacy sessions that used the main table minimum and no side maximum.
+  final int sideMinimumBetUnits;
+  final int? sideMaximumBetUnits;
   FundedRound? _current;
   int _completedRounds = 0;
   List<String>? _bettingPlayers;
@@ -33,11 +37,18 @@ class BlackjackSession {
   bool _insuranceRequiredRecorded = false;
 
   BlackjackSession(this.pool, this.shoe,
-      {this.config = const RulesConfig(), DateTime Function()? clock})
-      : _clock = clock ?? DateTime.now {
+      {this.config = const RulesConfig(), DateTime Function()? clock,
+      int? sideMinimumBetUnits, this.sideMaximumBetUnits})
+      : _clock = clock ?? DateTime.now,
+        sideMinimumBetUnits = sideMinimumBetUnits ?? pool.minimumBetUnits {
     config.validate();
     if (shoe.configuredDecks != null && shoe.configuredDecks != config.decks) {
       throw ArgumentError('Shoe deck count does not match rules configuration');
+    }
+    if (this.sideMinimumBetUnits <= 0 ||
+        (sideMaximumBetUnits != null &&
+            sideMaximumBetUnits! < this.sideMinimumBetUnits)) {
+      throw ArgumentError('Invalid side-bet limits');
     }
   }
 
@@ -147,7 +158,8 @@ class BlackjackSession {
     final sideUnits = _sideBets[playerId] ?? 0;
     final members = pool.members.where((member) => member.id == playerId);
     if (units == null || units < pool.minimumBetUnits ||
-        (sideUnits != 0 && sideUnits < pool.minimumBetUnits) ||
+        (sideUnits != 0 && (sideUnits < sideMinimumBetUnits ||
+            (sideMaximumBetUnits != null && sideUnits > sideMaximumBetUnits!))) ||
         members.length != 1 || members.single.balanceUnits < units + sideUnits) {
       throw StateError('Missing, invalid, or unfunded bet for $playerId');
     }
@@ -170,15 +182,15 @@ class BlackjackSession {
     _record(SessionEventType.betSubmitted, playerId: playerId, amountUnits: units);
   }
 
-  /// Optional v1 three-card side bet; submitted before readiness, with the
-  /// same table minimum as the main wager. Both stakes must be affordable.
+  /// Optional v1 three-card side bet. Both wagers must be affordable.
   void submitSideBet(String playerId, int units) {
     _requireBettingPlayer(playerId);
     if (_ready.contains(playerId)) {
       throw StateError('Unready before changing a side bet');
     }
-    if (units < pool.minimumBetUnits) {
-      throw ArgumentError.value(units, 'units', 'Below table minimum');
+    if (units < sideMinimumBetUnits ||
+        (sideMaximumBetUnits != null && units > sideMaximumBetUnits!)) {
+      throw ArgumentError.value(units, 'units', 'Outside side-bet limits');
     }
     final main = _bets[playerId];
     if (main == null) throw StateError('Submit a main bet first');
@@ -304,7 +316,9 @@ class BlackjackSession {
       throw StateError('Complete the current round before starting another');
     }
     final round = BlackjackRound(shoe, seats, config: config);
-    final funded = FundedRound(pool, round, stakes, sideStakes: sideStakes);
+    final funded = FundedRound(pool, round, stakes, sideStakes: sideStakes,
+        sideMinimumBetUnits: sideMinimumBetUnits,
+        sideMaximumBetUnits: sideMaximumBetUnits);
     funded.start();
     _current = funded;
     return funded;

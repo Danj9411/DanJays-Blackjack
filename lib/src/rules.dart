@@ -14,7 +14,11 @@ Set<PlayerAction> legalActions(PlayerHand hand, {
   required int availableAdditionalStakeUnits,
   int maxHands = 4,
 }) {
-  if (hand.finished || hand.isBust || hand.value.total == 21) return {};
+  // Naturals and split 21s remain player decisions. Other post-hit 21s finish.
+  if (hand.finished || hand.isBust ||
+      (hand.value.total == 21 && !hand.isNatural && !hand.isSplitHand)) {
+    return {};
+  }
   final actions = <PlayerAction>{PlayerAction.hit, PlayerAction.stand};
   if (hand.cards.length == 2) {
     actions.add(PlayerAction.surrender);

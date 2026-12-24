@@ -15,6 +15,8 @@ class FundedRound {
   final Map<String, int> stakes;
   final Map<String, int> sideStakes;
   final SideBetRule sideBetRule;
+  final int sideMinimumBetUnits;
+  final int? sideMaximumBetUnits;
   static const int _settlementFloorUnits = 0;
 
   final Map<String, InsuranceChoice> _choices = {};
@@ -27,10 +29,18 @@ class FundedRound {
   bool _insuranceOffered = false;
 
   FundedRound(this.pool, this.round, Map<String, int> stakes,
-      {Map<String, int> sideStakes = const {}, SideBetRule? sideBetRule})
+      {Map<String, int> sideStakes = const {}, SideBetRule? sideBetRule,
+      int? sideMinimumBetUnits, this.sideMaximumBetUnits})
       : stakes = Map.unmodifiable(stakes),
         sideStakes = Map.unmodifiable(sideStakes),
-        sideBetRule = sideBetRule ?? ThreeCardCombinationSideBet();
+        sideBetRule = sideBetRule ?? ThreeCardCombinationSideBet(),
+        sideMinimumBetUnits = sideMinimumBetUnits ?? pool.minimumBetUnits {
+    if (this.sideMinimumBetUnits <= 0 ||
+        (sideMaximumBetUnits != null &&
+            sideMaximumBetUnits! < this.sideMinimumBetUnits)) {
+      throw ArgumentError('Invalid side-bet limits');
+    }
+  }
 
   WagerLedger get wagers {
     final value = _wagers;
@@ -137,7 +147,8 @@ class FundedRound {
     if (stakes.length != ids.length || !stakes.keys.toSet().containsAll(ids) ||
         stakes.values.any((v) => v <= 0) ||
         sideStakes.keys.any((id) => !ids.contains(id)) ||
-        sideStakes.values.any((v) => v < pool.minimumBetUnits)) {
+        sideStakes.values.any((v) => v < sideMinimumBetUnits ||
+            (sideMaximumBetUnits != null && v > sideMaximumBetUnits!))) {
       throw ArgumentError('Invalid main or side wagers');
     }
     round.shoe.ensureAvailable(2 * (round.seats.length + 1));

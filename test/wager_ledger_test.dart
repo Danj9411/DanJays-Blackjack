@@ -2,6 +2,14 @@ import 'package:test/test.dart';
 import 'package:danjays_blackjack_core/src/wager_ledger.dart';
 
 void main() {
+  test('total units include outstanding escrow exactly once', () {
+    final ledger = WagerLedger(balances: {'p1': 50}, potUnits: 30);
+    ledger.place('p1', 'h0', 20);
+    expect(ledger.balances['p1'], 30);
+    expect(ledger.escrow['h0'], 20);
+    expect(ledger.totalUnits, 80);
+  });
+
   test('win transfers profit from pool and conserves all units', () {
     final ledger = WagerLedger(balances: {'p1': 100}, potUnits: 100);
     final initial = ledger.totalUnits;
