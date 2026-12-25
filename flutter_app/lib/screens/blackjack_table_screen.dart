@@ -1,5 +1,6 @@
 import 'package:danjays_blackjack_core/danjays_blackjack_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'dart:io' show Platform;
 import '../layout/table_layout.dart';
 import '../theme/casino_theme.dart';
 import '../widgets/blackjack_card_row.dart';
@@ -9,6 +10,7 @@ import '../widgets/hand_result_label.dart';
 import '../widgets/participant_hand_display.dart';
 import '../widgets/side_bet_result_label.dart';
 import '../widgets/table_corner_stage.dart';
+import '../widgets/mobile_landscape_table.dart';
 
 class BlackjackTableScreen extends StatelessWidget {
   const BlackjackTableScreen({super.key, this.view, this.viewerId, this.controls,
@@ -215,6 +217,41 @@ class BlackjackTableScreen extends StatelessWidget {
           }),
         )),
     ];
+
+    // Android phones use a dedicated bounded landscape stage. Desktop stays unchanged.
+    if (Platform.isAndroid &&
+        MediaQuery.sizeOf(context).width < 1100) {
+      return Scaffold(
+        key: const ValueKey('android-landscape-table'),
+        backgroundColor: CasinoPalette.classicGreen.tableBackground,
+        appBar: AppBar(
+          toolbarHeight: 40,
+          backgroundColor: CasinoPalette.classicGreen.tableBackground,
+          title: Row(children: [
+            headerItem("DanJay's Blackjack", flex: 3,
+              alignment: Alignment.centerLeft),
+            headerItem(snapshot == null ? 'Bankroll: --' :
+              'Bankroll: ${money(snapshot.viewerBalanceUnits)}',
+              key: const ValueKey('player-bankroll'),
+              flex: 3, alignment: Alignment.centerRight,
+              style: const TextStyle(fontSize: 16)),
+          ]),
+        ),
+        body: SafeArea(child: MobileLandscapeTable(
+          dealer: DealerFeltArea(
+            cards: snapshot?.dealerCards ?? const <CardFace>[],
+            hiddenCount: snapshot?.hiddenDealerCardCount ?? 0,
+            finalTotal: snapshot?.dealerFinalTotal,
+            finalSoft: snapshot?.dealerFinalSoft ?? false),
+          player: localSeat,
+          assignments: assignments,
+          localSeatPosition: localSeatPosition,
+          onEmptySeatTap: onEmptySeatTap,
+          onOccupiedSeatTap: onOccupiedSeatTap,
+          controls: controls,
+        )),
+      );
+    }
 
     return Scaffold(
       backgroundColor: CasinoPalette.classicGreen.tableBackground,
