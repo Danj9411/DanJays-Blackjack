@@ -17,7 +17,9 @@ void main() {
         .singleWhere((seat) => seat.playerId == LocalGameSession.playerId)
         .hands
         .first;
-    expect(find.text('${playerHand.total}'), findsOneWidget);
+    final playerTotal = find.byKey(const ValueKey('hand-total-you-h1'));
+    expect(playerTotal, findsOneWidget);
+    expect(tester.widget<Text>(playerTotal).data, '${playerHand.total}');
     expect(find.textContaining('Total:'), findsNothing);
     if (view.dealerFinalTotal == null) {
       expect(find.byKey(const ValueKey('dealer-final-total')), findsNothing);
