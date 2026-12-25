@@ -1,0 +1,50 @@
+name: Android friends preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Flutter environment
+        run: flutter doctor -v
+      - name: Get core dependencies
+        run: dart pub get
+      - name: Analyze and test core
+        run: |
+          dart analyze
+          dart test
+      - name: Get app dependencies
+        working-directory: flutter_app
+        run: flutter pub get
+      - name: Analyze and test Flutter app
+        working-directory: flutter_app
+        run: |
+          flutter analyze
+          flutter test
+      - name: Build installable Android preview APK
+        working-directory: flutter_app
+        run: flutter build apk --debug
+      - name: Upload Android preview APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DanJays-Blackjack-Android-Friends-Preview
+          path: flutter_app/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
