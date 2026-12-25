@@ -26,12 +26,14 @@ jobs:
         run: flutter doctor -v
       - name: Get core dependencies
         run: dart pub get
-      - name: Get app dependencies before repository-wide analysis
+      - name: Get app dependencies
         working-directory: flutter_app
         run: flutter pub get
-      - name: Analyze and test core
+      - name: Analyze and test Dart core only
         run: |
-          dart analyze
+          dart analyze lib
+          dart analyze test
+          dart analyze example
           dart test
       - name: Analyze and test Flutter app
         working-directory: flutter_app
